@@ -65,8 +65,9 @@ data class LauncherSettings(
     val activeGlyphDesignId: String = "preset_time",
     val widgetGlyphMap: Map<String, String> = emptyMap(),
     val glyphTapAction: String = LauncherPrefs.GLYPH_TAP_EDITOR,
+    val glyphTapAppPackage: String = "",
     val glyphShowTimer: Boolean = false,
-    val glyphTimerMinutes: Int = 10,
+    val glyphTimerSeconds: Int = 600,
     val glyphTimerMuteAlarm: Boolean = false
 ) {
     val monochromeIcons: Boolean get() = iconStyleMode != LauncherPrefs.ICON_STYLE_SYSTEM
@@ -181,8 +182,12 @@ class LauncherPrefs(context: Context) {
             activeGlyphDesignId = prefs.getString(KEY_ACTIVE_GLYPH_ID, "preset_time") ?: "preset_time",
             widgetGlyphMap = decodeStringMap(prefs.getString(KEY_WIDGET_GLYPH_MAP, null)),
             glyphTapAction = prefs.getString(KEY_GLYPH_TAP_ACTION, GLYPH_TAP_EDITOR) ?: GLYPH_TAP_EDITOR,
+            glyphTapAppPackage = prefs.getString(KEY_GLYPH_TAP_APP, "") ?: "",
             glyphShowTimer = prefs.getBoolean(KEY_GLYPH_SHOW_TIMER, false),
-            glyphTimerMinutes = prefs.getInt(KEY_GLYPH_TIMER_MIN, 10).coerceIn(1, 60),
+            glyphTimerSeconds = prefs.getInt(
+                KEY_GLYPH_TIMER_SEC,
+                prefs.getInt(KEY_GLYPH_TIMER_MIN, 10) * 60
+            ).coerceIn(1, 24 * 3600 - 1),
             glyphTimerMuteAlarm = prefs.getBoolean(KEY_GLYPH_TIMER_MUTE, false)
         )
     }
@@ -239,8 +244,9 @@ class LauncherPrefs(context: Context) {
             .putString(KEY_ACTIVE_GLYPH_ID, updated.activeGlyphDesignId)
             .putString(KEY_WIDGET_GLYPH_MAP, encodeStringMap(updated.widgetGlyphMap))
             .putString(KEY_GLYPH_TAP_ACTION, updated.glyphTapAction)
+            .putString(KEY_GLYPH_TAP_APP, updated.glyphTapAppPackage)
             .putBoolean(KEY_GLYPH_SHOW_TIMER, updated.glyphShowTimer)
-            .putInt(KEY_GLYPH_TIMER_MIN, updated.glyphTimerMinutes)
+            .putInt(KEY_GLYPH_TIMER_SEC, updated.glyphTimerSeconds)
             .putBoolean(KEY_GLYPH_TIMER_MUTE, updated.glyphTimerMuteAlarm)
             .apply()
     }
@@ -323,8 +329,9 @@ class LauncherPrefs(context: Context) {
     }
 
     fun setGlyphTapAction(action: String) = update { it.copy(glyphTapAction = action) }
+    fun setGlyphTapAppPackage(pkg: String) = update { it.copy(glyphTapAppPackage = pkg) }
     fun setGlyphShowTimer(show: Boolean) = update { it.copy(glyphShowTimer = show) }
-    fun setGlyphTimerMinutes(m: Int) = update { it.copy(glyphTimerMinutes = m.coerceIn(1, 60)) }
+    fun setGlyphTimerSeconds(sec: Int) = update { it.copy(glyphTimerSeconds = sec.coerceIn(1, 24 * 3600 - 1)) }
     fun setGlyphTimerMuteAlarm(v: Boolean) = update { it.copy(glyphTimerMuteAlarm = v) }
 
     fun resetLauncherSettings() = update { state ->
@@ -909,6 +916,8 @@ class LauncherPrefs(context: Context) {
         const val GLYPH_TAP_NEXT = "NEXT"
         const val GLYPH_TAP_PLAY_PAUSE = "PLAY_PAUSE"
         const val GLYPH_TAP_TIMER = "TIMER"
+        const val GLYPH_TAP_ALARM = "ALARM"
+        const val GLYPH_TAP_APP = "APP"
 
         private const val PREFS_NAME = "nothing_os_launcher_prefs"
         private const val KEY_LIGHT_THEME = "light_theme"
@@ -959,8 +968,10 @@ class LauncherPrefs(context: Context) {
         private const val KEY_ACTIVE_GLYPH_ID = "active_glyph_id"
         private const val KEY_WIDGET_GLYPH_MAP = "widget_glyph_map"
         private const val KEY_GLYPH_TAP_ACTION = "glyph_tap_action"
+        private const val KEY_GLYPH_TAP_APP = "glyph_tap_app"
         private const val KEY_GLYPH_SHOW_TIMER = "glyph_show_timer"
         private const val KEY_GLYPH_TIMER_MIN = "glyph_timer_min"
+        private const val KEY_GLYPH_TIMER_SEC = "glyph_timer_sec"
         private const val KEY_GLYPH_TIMER_MUTE = "glyph_timer_mute"
     }
 }

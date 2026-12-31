@@ -394,7 +394,7 @@ fun SettingsOverlay(
                                 SettingsNavRow(
                                     icon = Icons.Default.Info,
                                     title = "About phone",
-                                    subtitle = "Launcher v8.2.0 · ${Build.MODEL}",
+                                    subtitle = "Launcher v8.3.0 · ${Build.MODEL}",
                                     onClick = { currentPage = SettingsPage.ABOUT }
                                 )
                             }
@@ -481,7 +481,7 @@ fun SettingsOverlay(
                             SettingsNavRow(
                                 icon = Icons.Default.Info,
                                 title = "About phone",
-                                subtitle = "Launcher v8.2.0 · ${Build.MODEL}",
+                                subtitle = "Launcher v8.3.0 · ${Build.MODEL}",
                                 onClick = { currentPage = SettingsPage.ABOUT }
                             )
                         }
@@ -1365,7 +1365,7 @@ private fun AboutPhoneBento(context: Context) {
                     }
                     Column {
                         Text(
-                            text = "v8.2.0",
+                            text = "v8.3.0",
                             color = colors.onSurface,
                             fontSize = 30.sp,
                             fontFamily = NothingDotFont,
@@ -1486,7 +1486,7 @@ private fun AboutPhoneBento(context: Context) {
             Spacer(Modifier.height(10.dp))
             AboutMetaLine("Package", "com.pk3ju.nothinglauncher")
             Spacer(Modifier.height(6.dp))
-            AboutMetaLine("Launcher build", "v8.2.0 · Zero-Root Compose")
+            AboutMetaLine("Launcher build", "v8.3.0 · Zero-Root Compose")
             Spacer(Modifier.height(6.dp))
             AboutMetaLine("Security patch", specs.securityPatch)
         }

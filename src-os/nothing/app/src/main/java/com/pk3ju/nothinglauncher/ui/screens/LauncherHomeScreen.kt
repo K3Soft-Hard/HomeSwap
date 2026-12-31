@@ -726,6 +726,14 @@ fun LauncherHomeScreen(
                                     }
                                 }
                                 LauncherPrefs.GLYPH_TAP_TIMER -> prefs.setGlyphShowTimer(!settings.glyphShowTimer)
+                                LauncherPrefs.GLYPH_TAP_ALARM -> SafeIntents.openClock(context)
+                                LauncherPrefs.GLYPH_TAP_APP -> {
+                                    if (settings.glyphTapAppPackage.isNotBlank()) {
+                                        launchAppOrBuiltIn(settings.glyphTapAppPackage)
+                                    } else {
+                                        isGlyphEditorOpen = true
+                                    }
+                                }
                                 else -> isGlyphEditorOpen = true
                             }
                         },
@@ -1125,6 +1133,7 @@ fun LauncherHomeScreen(
             GlyphEditorOverlay(
                 settings = settings,
                 prefs = prefs,
+                allApps = allApps,
                 onClose = { isGlyphEditorOpen = false }
             )
         }

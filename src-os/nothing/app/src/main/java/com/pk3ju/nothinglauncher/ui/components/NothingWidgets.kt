@@ -1498,8 +1498,8 @@ private fun GlyphMatrixWidget(
     var paused by remember(widgetId) { mutableStateOf(false) }
 
     // Live timer countdown when glyphShowTimer is enabled
-    var timerSec by remember(settings.glyphTimerMinutes, settings.glyphShowTimer) {
-        mutableIntStateOf(settings.glyphTimerMinutes * 60)
+    var timerSec by remember(settings.glyphTimerSeconds, settings.glyphShowTimer) {
+        mutableIntStateOf(settings.glyphTimerSeconds)
     }
     LaunchedEffect(settings.glyphShowTimer, paused) {
         if (settings.glyphShowTimer && !paused) {
@@ -1540,7 +1540,7 @@ private fun GlyphMatrixWidget(
     ) {
         val side = minOf(maxWidth, maxHeight)
         if (settings.glyphShowTimer) {
-            val total = (settings.glyphTimerMinutes * 60).coerceAtLeast(1)
+            val total = settings.glyphTimerSeconds.coerceAtLeast(1)
             val pct = ((timerSec.toFloat() / total.toFloat()) * 100f).toInt().coerceIn(0, 100)
             val timerDesign = remember(pct) {
                 com.pk3ju.nothinglauncher.data.GlyphDesign(
