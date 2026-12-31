@@ -2,42 +2,17 @@
   <h1>HomeSwap</h1>
   <p><strong>Switch between lightweight, zero-root Android OS-inspired launchers from one hub.</strong></p>
 
-  <!-- Live GitHub badges: require a PUBLIC repo named K3Soft-Hard/HomeSwap and at least 1 published Release -->
-  <p>
-    <a href="[https://github.com/K3Soft-Hard/HomeSwap/stargazers](https://github.com/K3Soft-Hard/HomeSwap/stargazers)">
-      <img src="[https://img.shields.io/github/stars/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Stars&color=111111&labelColor=000000&v=2](https://img.shields.io/github/stars/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Stars&color=111111&labelColor=000000&v=2)" alt="GitHub Stars" />
-    </a>
-    <a href="[https://github.com/K3Soft-Hard/HomeSwap/releases](https://github.com/K3Soft-Hard/HomeSwap/releases)">
-      <img src="[https://img.shields.io/github/v/release/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Releases&color=2E7D32&labelColor=000000&v=2](https://img.shields.io/github/v/release/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Releases&color=2E7D32&labelColor=000000&v=2)" alt="Latest Release" />
-    </a>
-    <a href="[https://github.com/K3Soft-Hard/HomeSwap/releases](https://github.com/K3Soft-Hard/HomeSwap/releases)">
-      <img src="[https://img.shields.io/github/downloads/K3Soft-Hard/HomeSwap/total?style=flat-square&label=Downloads&color=111111&labelColor=000000&v=2](https://img.shields.io/github/downloads/K3Soft-Hard/HomeSwap/total?style=flat-square&label=Downloads&color=111111&labelColor=000000&v=2)" alt="Total Downloads" />
-    </a>
-    <a href="[https://github.com/K3Soft-Hard/HomeSwap/issues](https://github.com/K3Soft-Hard/HomeSwap/issues)">
-      <img src="[https://img.shields.io/github/issues/K3Soft-Hard/HomeSwap?style=flat-square&label=Issues&color=555555&labelColor=000000&v=2](https://img.shields.io/github/issues/K3Soft-Hard/HomeSwap?style=flat-square&label=Issues&color=555555&labelColor=000000&v=2)" alt="Open Issues" />
-    </a>
-  </p>
+[![GitHub Stars](https://img.shields.io/github/stars/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Stars&color=111111&labelColor=000000)](https://github.com/K3Soft-Hard/HomeSwap/stargazers)
+[![Latest Release](https://img.shields.io/github/v/release/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Releases&color=2E7D32&labelColor=000000)](https://github.com/K3Soft-Hard/HomeSwap/releases)
+[![Total Downloads](https://img.shields.io/github/downloads/K3Soft-Hard/HomeSwap/total?style=flat-square&label=Downloads&color=111111&labelColor=000000)](https://github.com/K3Soft-Hard/HomeSwap/releases)
+[![Open Issues](https://img.shields.io/github/issues/K3Soft-Hard/HomeSwap?style=flat-square&label=Issues&color=555555&labelColor=000000)](https://github.com/K3Soft-Hard/HomeSwap/issues)
 
-  <p>
-    <img src="[https://img.shields.io/badge/Android-10%2B-111111?style=flat-square&logo=android&logoColor=white&labelColor=000000](https://img.shields.io/badge/Android-10%2B-111111?style=flat-square&logo=android&logoColor=white&labelColor=000000)" alt="Android 10+" />
-    <img src="[https://img.shields.io/badge/Root-Not%20Required-2E7D32?style=flat-square&labelColor=000000](https://img.shields.io/badge/Root-Not%20Required-2E7D32?style=flat-square&labelColor=000000)" alt="Zero Root" />
-    <img src="[https://img.shields.io/badge/Shizuku-Not%20Required-2E7D32?style=flat-square&labelColor=000000](https://img.shields.io/badge/Shizuku-Not%20Required-2E7D32?style=flat-square&labelColor=000000)" alt="No Shizuku" />
-    <img src="[https://img.shields.io/badge/Status-Experimental-B71C1C?style=flat-square&labelColor=000000](https://img.shields.io/badge/Status-Experimental-B71C1C?style=flat-square&labelColor=000000)" alt="Experimental" />
-    <img src="[https://img.shields.io/badge/License-Apache%202.0-555555?style=flat-square&labelColor=000000](https://img.shields.io/badge/License-Apache%202.0-555555?style=flat-square&labelColor=000000)" alt="License" />
-  </p>
+![Android 10+](https://img.shields.io/badge/Android-10%2B-111111?style=flat-square&logo=android&logoColor=white&labelColor=000000)
+![Zero Root](https://img.shields.io/badge/Root-Not%20Required-2E7D32?style=flat-square&labelColor=000000)
+![No Shizuku](https://img.shields.io/badge/Shizuku-Not%20Required-2E7D32?style=flat-square&labelColor=000000)
+![Experimental](https://img.shields.io/badge/Status-Experimental-B71C1C?style=flat-square&labelColor=000000)
+![License](https://img.shields.io/badge/License-Apache%202.0-555555?style=flat-square&labelColor=000000)
 
-  <p>
-    <a href="#why-homeswap-exists">Why HomeSwap</a> •
-    <a href="#overview">Overview</a> •
-    <a href="#homeswap-hub">HomeSwap Hub</a> •
-    <a href="#os-list">OS List</a> •
-    <a href="#how-it-works">How It Works</a> •
-    <a href="#privacy--permissions">Permissions</a> •
-    <a href="#installation">Install</a> •
-    <a href="#build-from-source">Build</a>
-  </p>
-
-</div>
 
 ---
 
