@@ -8,18 +8,19 @@
   <!-- Live GitHub badges: require a PUBLIC repo named K3Soft-Hard/HomeSwap and at least 1 published Release -->
   <p>
     <a href="https://github.com/K3Soft-Hard/HomeSwap/stargazers">
-      <img src="https://img.shields.io/github/stars/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Stars&color=111111&labelColor=000000" alt="GitHub Stars" />
+      <img src="https://img.shields.io/github/stars/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Stars&color=111111&labelColor=000000&v=2" alt="GitHub Stars" />
     </a>
     <a href="https://github.com/K3Soft-Hard/HomeSwap/releases">
-      <img src="https://img.shields.io/github/v/release/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Releases&color=2E7D32&labelColor=000000" alt="Latest Release" />
+      <img src="https://img.shields.io/github/v/release/K3Soft-Hard/HomeSwap?style=flat-square&logo=github&logoColor=white&label=Releases&color=2E7D32&labelColor=000000&v=2" alt="Latest Release" />
     </a>
     <a href="https://github.com/K3Soft-Hard/HomeSwap/releases">
-      <img src="https://img.shields.io/github/downloads/K3Soft-Hard/HomeSwap/total?style=flat-square&label=Downloads&color=111111&labelColor=000000" alt="Total Downloads" />
+      <img src="https://img.shields.io/github/downloads/K3Soft-Hard/HomeSwap/total?style=flat-square&label=Downloads&color=111111&labelColor=000000&v=2" alt="Total Downloads" />
     </a>
     <a href="https://github.com/K3Soft-Hard/HomeSwap/issues">
-      <img src="https://img.shields.io/github/issues/K3Soft-Hard/HomeSwap?style=flat-square&label=Issues&color=555555&labelColor=000000" alt="Open Issues" />
+      <img src="https://img.shields.io/github/issues/K3Soft-Hard/HomeSwap?style=flat-square&label=Issues&color=555555&labelColor=000000&v=2" alt="Open Issues" />
     </a>
   </p>
+
 
   <p>
     <img src="https://img.shields.io/badge/Android-10%2B-111111?style=flat-square&logo=android&logoColor=white&labelColor=000000" alt="Android 10+" />
