@@ -12,8 +12,8 @@ android {
         applicationId = "com.pk3ju.nothinglauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8001
-        versionName = "8.0.1"
+        versionCode = 8100
+        versionName = "8.1.0"
 
         vectorDrawables {
             useSupportLibrary = true

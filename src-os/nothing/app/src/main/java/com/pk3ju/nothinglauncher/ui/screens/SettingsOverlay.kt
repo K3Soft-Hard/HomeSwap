@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
@@ -139,6 +140,7 @@ fun SettingsOverlay(
     allApps: List<AppInfo>,
     onEditHome: () -> Unit,
     onOpenWidgetSheet: () -> Unit,
+    onOpenGlyphHub: () -> Unit = {},
     onResetLayout: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -356,6 +358,16 @@ fun SettingsOverlay(
                                     onClick = { currentPage = SettingsPage.QUICK_PANEL }
                                 )
                             }
+                            if ("glyph matrix toys timer studio animation program".contains(q) || q.contains("glyph") || q.contains("toy")) {
+                                if (anyShown) SettingsDivider()
+                                anyShown = true
+                                SettingsNavRow(
+                                    icon = Icons.Default.Grain,
+                                    title = "Glyph Interface",
+                                    subtitle = "Glyph toys, timer, triggers & custom matrix studio",
+                                    onClick = onOpenGlyphHub
+                                )
+                            }
                             if ("hidden hide apps drawer icon built-in".contains(q) || q.contains("hid")) {
                                 if (anyShown) SettingsDivider()
                                 anyShown = true
@@ -382,7 +394,7 @@ fun SettingsOverlay(
                                 SettingsNavRow(
                                     icon = Icons.Default.Info,
                                     title = "About phone",
-                                    subtitle = "Launcher v7.1.0 · ${Build.MODEL}",
+                                    subtitle = "Launcher v8.1.0 · ${Build.MODEL}",
                                     onClick = { currentPage = SettingsPage.ABOUT }
                                 )
                             }
@@ -426,6 +438,13 @@ fun SettingsOverlay(
                             )
                             SettingsDivider()
                             SettingsNavRow(
+                                icon = Icons.Default.Grain,
+                                title = "Glyph Interface",
+                                subtitle = "${settings.activeGlyphDesign.name} · Toys, timer & matrix studio",
+                                onClick = onOpenGlyphHub
+                            )
+                            SettingsDivider()
+                            SettingsNavRow(
                                 icon = Icons.Default.DashboardCustomize,
                                 title = "Quick panel",
                                 subtitle = if (settings.quickSettingsEnabled) {
@@ -462,7 +481,7 @@ fun SettingsOverlay(
                             SettingsNavRow(
                                 icon = Icons.Default.Info,
                                 title = "About phone",
-                                subtitle = "Launcher v7.1.0 · ${Build.MODEL}",
+                                subtitle = "Launcher v8.1.0 · ${Build.MODEL}",
                                 onClick = { currentPage = SettingsPage.ABOUT }
                             )
                         }
@@ -1346,7 +1365,7 @@ private fun AboutPhoneBento(context: Context) {
                     }
                     Column {
                         Text(
-                            text = "v7.1.0",
+                            text = "v8.1.0",
                             color = colors.onSurface,
                             fontSize = 30.sp,
                             fontFamily = NothingDotFont,
@@ -1467,7 +1486,7 @@ private fun AboutPhoneBento(context: Context) {
             Spacer(Modifier.height(10.dp))
             AboutMetaLine("Package", "com.pk3ju.nothinglauncher")
             Spacer(Modifier.height(6.dp))
-            AboutMetaLine("Launcher build", "v8.0.1 · Zero-Root Compose")
+            AboutMetaLine("Launcher build", "v8.1.0 · Zero-Root Compose")
             Spacer(Modifier.height(6.dp))
             AboutMetaLine("Security patch", specs.securityPatch)
         }

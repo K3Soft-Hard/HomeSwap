@@ -257,6 +257,23 @@ private fun BuiltInNothingAppGlyph(
                     )
                 }
             }
+
+            AppRepository.NOTHING_GLYPH_PACKAGE -> {
+                val r = m * 0.044f
+                val step = m * 0.125f
+                for (row in -2..2) {
+                    for (col in -2..2) {
+                        if (kotlin.math.abs(row) == 2 && kotlin.math.abs(col) == 2) continue
+                        val isCenter = row == 0 && col == 0
+                        val isCross = kotlin.math.abs(row) + kotlin.math.abs(col) <= 1
+                        drawCircle(
+                            color = if (isCenter && redAccent) accent else if (isCross) primary else primary.copy(alpha = 0.45f),
+                            radius = if (isCenter) r * 1.18f else r,
+                            center = Offset(cx + col * step, cy + row * step)
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
 import android.os.SystemClock
+import androidx.compose.foundation.border
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
@@ -118,6 +119,7 @@ fun RenderBuiltInWidget(
     onOpenWeather: () -> Unit = {},
     onOpenEssential: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenGlyphEditor: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -191,6 +193,7 @@ fun RenderBuiltInWidget(
             BuiltInWidgetType.RAM_BAR -> RamWidget()
             BuiltInWidgetType.UPTIME_CARD -> UptimeWidget()
             BuiltInWidgetType.NETWORK_STATUS -> NetworkStatusWidget()
+            BuiltInWidgetType.GLYPH_MATRIX -> GlyphMatrixWidget(settings.activeGlyphDesign, onOpenGlyphEditor)
         }
     }
 }
@@ -1476,3 +1479,42 @@ private val DOT_GLYPHS: Map<Char, List<String>> = mapOf(
     '9' to listOf(" ### ", "#   #", "#   #", " ####", "    #", "   # ", " ##  "),
     ':' to listOf("  ", " #", "  ", "  ", "  ", " #", "  ")
 )
+
+@Composable
+private fun GlyphMatrixWidget(
+    design: com.pk3ju.nothinglauncher.data.GlyphDesign,
+    onOpenEditor: () -> Unit
+) {
+    val c = NothingTheme.colors
+    var frameIdx by remember(design.id) { mutableIntStateOf(0) }
+
+    LaunchedEffect(design.id, design.mode, design.fps, design.frames.size) {
+        if (design.mode == com.pk3ju.nothinglauncher.data.GlyphMode.ANIMATION && design.frames.size > 1) {
+            while (true) {
+                kotlinx.coroutines.delay((1000L / design.fps.coerceIn(1, 15)).coerceAtLeast(60L))
+                frameIdx = (frameIdx + 1) % design.frames.size
+            }
+        } else {
+            frameIdx = 0
+        }
+    }
+
+    val shape = if (design.maskCircular) CircleShape else RoundedCornerShape(24.dp)
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(if (c.isLight) c.surface else Color(0xFF141414))
+            .then(if (c.isLight) Modifier.border(1.dp, c.hairline, shape) else Modifier)
+            .clickable { onOpenEditor() }
+            .padding(8.dp)
+    ) {
+        val side = minOf(maxWidth, maxHeight)
+        com.pk3ju.nothinglauncher.ui.screens.GlyphMatrixCanvas(
+            design = design,
+            frameIndex = frameIdx,
+            modifier = Modifier.size(side)
+        )
+    }
+}

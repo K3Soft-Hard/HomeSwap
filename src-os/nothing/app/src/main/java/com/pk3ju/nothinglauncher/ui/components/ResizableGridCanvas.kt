@@ -37,6 +37,20 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,10 +66,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.pk3ju.nothinglauncher.data.AppInfo
+import com.pk3ju.nothinglauncher.data.AppRepository
 import com.pk3ju.nothinglauncher.data.GridMath
 import com.pk3ju.nothinglauncher.data.HomeItem
 import com.pk3ju.nothinglauncher.data.LauncherSettings
+import com.pk3ju.nothinglauncher.data.SafeIntents
+import com.pk3ju.nothinglauncher.ui.theme.NothingDotFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingPalette
+import com.pk3ju.nothinglauncher.ui.theme.NothingSansFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingTheme
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -99,7 +117,7 @@ fun ResizableGridCanvas(
     isEditMode: Boolean,
     selectedItemId: String?,
     appWidgetHost: AppWidgetHost,
-    onToggleEditMode: () -> Unit,
+    onEmptySpaceLongPress: () -> Unit,
     onSelectItem: (String?) -> Unit,
     onDragStateChanged: (isDragging: Boolean, overRemoveZone: Boolean) -> Unit,
     onMoveOrMerge: (itemId: String, targetCol: Int, targetRow: Int, allowFolderMerge: Boolean) -> Unit,
@@ -107,7 +125,7 @@ fun ResizableGridCanvas(
     onRemoveItem: (HomeItem) -> Unit,
     onResizeItem: (itemId: String, newCol: Int, newRow: Int, newColSpan: Int, newRowSpan: Int) -> Unit,
     onLaunchPackage: (String) -> Unit,
-    onAppHoldWithoutDrag: (HomeItem.App) -> Unit,
+    onItemHoldWithoutDrag: (HomeItem) -> Unit,
     onFolderClick: (HomeItem.Folder) -> Unit,
     onEditQuickNote: () -> Unit,
     onToggleChecklist: (Int) -> Unit,
@@ -117,6 +135,7 @@ fun ResizableGridCanvas(
     onOpenWeather: () -> Unit = {},
     onOpenEssential: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenGlyphEditor: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -124,7 +143,7 @@ fun ResizableGridCanvas(
     val colors = NothingTheme.colors
     val cols = settings.gridColumns
     val rows = settings.gridRows
-    val dragThresholdPx = with(density) { 10.dp.toPx() }
+    val dragThresholdPx = with(density) { 8.dp.toPx() }
     val cornerRadiusPx = with(density) { 32.dp.toPx() }
     val edgeZonePx = with(density) { 26.dp.toPx() }
 
@@ -134,7 +153,7 @@ fun ResizableGridCanvas(
     val latestCols by rememberUpdatedState(cols)
     val latestRows by rememberUpdatedState(rows)
     val latestPageCount by rememberUpdatedState(pageCount)
-    val latestOnToggleEditMode by rememberUpdatedState(onToggleEditMode)
+    val latestOnEmptySpaceLongPress by rememberUpdatedState(onEmptySpaceLongPress)
     val latestOnSelectItem by rememberUpdatedState(onSelectItem)
     val latestOnDragStateChanged by rememberUpdatedState(onDragStateChanged)
     val latestOnMoveOrMerge by rememberUpdatedState(onMoveOrMerge)
@@ -142,12 +161,14 @@ fun ResizableGridCanvas(
     val latestOnRemoveItem by rememberUpdatedState(onRemoveItem)
     val latestOnResizeItem by rememberUpdatedState(onResizeItem)
     val latestOnLaunchPackage by rememberUpdatedState(onLaunchPackage)
-    val latestOnAppHoldWithoutDrag by rememberUpdatedState(onAppHoldWithoutDrag)
+    val latestOnItemHoldWithoutDrag by rememberUpdatedState(onItemHoldWithoutDrag)
     val latestOnFolderClick by rememberUpdatedState(onFolderClick)
 
+    val context = LocalContext.current
     var activeTransform by remember(pageIndex) { mutableStateOf<ActiveTransform?>(null) }
     var snapPreview by remember(pageIndex) { mutableStateOf<SnapPreview?>(null) }
     var edgeHoldDir by remember(pageIndex) { mutableIntStateOf(0) }
+    var popupItem by remember(pageIndex) { mutableStateOf<HomeItem?>(null) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val gridWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
@@ -171,9 +192,14 @@ fun ResizableGridCanvas(
             val curItems = latestItems
             val cw = latestCellW
             val ch = latestCellH
-            val prioritized = buildList {
-                curItems.firstOrNull { it.id == latestSelectedId && it !is HomeItem.App }?.let { add(it) }
-                curItems.filter { it.id != latestSelectedId && it !is HomeItem.App }.forEach { add(it) }
+            val selId = latestSelectedId
+            val prioritized = if (latestEditMode) {
+                buildList {
+                    curItems.firstOrNull { it.id == selId && it !is HomeItem.App }?.let { add(it) }
+                    curItems.filter { it.id != selId && it !is HomeItem.App }.forEach { add(it) }
+                }
+            } else {
+                curItems.filter { it.id == selId && it !is HomeItem.App }
             }
             for (item in prioritized) {
                 val left = item.col * cw
@@ -321,8 +347,8 @@ fun ResizableGridCanvas(
                         val gw = latestGridW
                         val gh = latestGridH
 
-                        // === 1. EDIT MODE: CORNER RESIZE HIT ===
-                        if (editMode) {
+                        // === 1. ACTIVE RESIZE OR EDIT MODE: CORNER RESIZE HIT ===
+                        if (editMode || latestSelectedId != null) {
                             val cornerHit = findCornerHit(downPos)
                             if (cornerHit != null) {
                                 val (item, corner) = cornerHit
@@ -418,7 +444,7 @@ fun ResizableGridCanvas(
                         // === 2. FIND ITEM UNDER FINGER ===
                         val hitItem = findItemHit(downPos)
 
-                        // === 3. EMPTY SPACE GESTURE ===
+                        // === 3. EMPTY SPACE GESTURE (Tap exits resize, Long-press opens Home Menu) ===
                         if (hitItem == null) {
                             var lifted = false
                             var moved = false
@@ -438,28 +464,23 @@ fun ResizableGridCanvas(
                                 false
                             } == null
 
-                            if (lifted && editMode) {
+                            if (lifted && (editMode || latestSelectedId != null)) {
                                 latestOnSelectItem(null)
                             } else if (heldLong && !lifted && !moved) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                latestOnToggleEditMode()
+                                latestOnSelectItem(null)
+                                latestOnEmptySpaceLongPress()
                             }
                             return@awaitEachGesture
                         }
 
-                        // === 4. NORMAL MODE + WIDGET -> DO NOT INTERCEPT AT ALL! ===
-                        val isWidget = hitItem is HomeItem.BuiltInWidget || hitItem is HomeItem.ExternalWidget
-                        if (!editMode && isWidget) {
-                            return@awaitEachGesture
-                        }
-
-                        // === 5. EDIT MODE (ANY ITEM) OR NORMAL MODE (APP / FOLDER) ===
+                        // === 4. DIRECT LONG-PRESS DRAG FOR ANY ITEM (App, Folder, or Widget) ===
                         if (editMode) {
                             // Consume immediately so zero widget clicks fire in Edit Mode!
                             down.consume()
                         }
 
-                        val holdMs = if (editMode) 110L else 200L
+                        val holdMs = if (editMode) 110L else 250L
                         var lifted = false
                         var movedBeforeHold = false
                         var curPos = downPos
@@ -487,6 +508,9 @@ fun ResizableGridCanvas(
                             if (editMode) {
                                 latestOnSelectItem(if (latestSelectedId == hitItem.id) null else hitItem.id)
                             } else {
+                                if (latestSelectedId != null && latestSelectedId != hitItem.id) {
+                                    latestOnSelectItem(null)
+                                }
                                 when (hitItem) {
                                     is HomeItem.App -> latestOnLaunchPackage(hitItem.packageName)
                                     is HomeItem.Folder -> latestOnFolderClick(hitItem)
@@ -496,7 +520,7 @@ fun ResizableGridCanvas(
                             return@awaitEachGesture
                         }
 
-                        // In Normal Mode, fast swipe yields cleanly to HorizontalPager / App Drawer!
+                        // Fast swipe yields cleanly to HorizontalPager / App Drawer!
                         if (movedBeforeHold && !editMode) {
                             return@awaitEachGesture
                         }
@@ -504,7 +528,9 @@ fun ResizableGridCanvas(
                         // === DIRECT LIFT ONTO FINGER (Fixed-coordinate 1:1 tracking!) ===
                         if (holdExpired || (editMode && movedBeforeHold)) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (editMode) latestOnSelectItem(hitItem.id)
+                            if (!editMode && latestSelectedId != hitItem.id) {
+                                latestOnSelectItem(null)
+                            }
                             latestOnDragStateChanged(true, false)
 
                             val startLeft = hitItem.col * cw
@@ -612,8 +638,9 @@ fun ResizableGridCanvas(
                                                 lastPreview.isFolderMerge
                                             )
                                         }
-                                    } else if (!editMode && hitItem is HomeItem.App) {
-                                        latestOnAppHoldWithoutDrag(hitItem)
+                                    } else if (!editMode) {
+                                        popupItem = hitItem
+                                        latestOnItemHoldWithoutDrag(hitItem)
                                     }
                                 }
                             } finally {
@@ -723,7 +750,7 @@ fun ResizableGridCanvas(
 
                     val isResizable = item !is HomeItem.App
                     val isSelected = selectedItemId == item.id
-                    val showCorners = isEditMode && isResizable && !isDraggingThis
+                    val showCorners = isResizable && (isSelected || isEditMode) && !isDraggingThis
 
                     val currentWDp = with(density) { renderW.coerceAtLeast(cellW * 0.55f).toDp() }
                     val currentHDp = with(density) { renderH.coerceAtLeast(cellH * 0.55f).toDp() }
@@ -759,6 +786,7 @@ fun ResizableGridCanvas(
                                     folder = item,
                                     appsByPackage = appsByPackage,
                                     settings = settings,
+                                    iconSize = balancedIconDp,
                                     interactive = false
                                 )
                             }
@@ -768,14 +796,15 @@ fun ResizableGridCanvas(
                                     RenderBuiltInWidget(
                                         type = item.widgetType,
                                         settings = settings,
-                                        onEditQuickNote = { if (!isEditMode && !isTransforming) onEditQuickNote() },
-                                        onToggleChecklist = { idx -> if (!isEditMode && !isTransforming) onToggleChecklist(idx) },
-                                        onSetWaterCups = { cups -> if (!isEditMode && !isTransforming) onSetWaterCups(cups) },
-                                        onToggleHabitDay = { day -> if (!isEditMode && !isTransforming) onToggleHabitDay(day) },
-                                        onSetMoodIndex = { idx -> if (!isEditMode && !isTransforming) onSetMoodIndex(idx) },
-                                        onOpenWeather = { if (!isEditMode && !isTransforming) onOpenWeather() },
-                                        onOpenEssential = { if (!isEditMode && !isTransforming) onOpenEssential() },
-                                        onOpenSettings = { if (!isEditMode && !isTransforming) onOpenSettings() }
+                                        onEditQuickNote = { if (!isEditMode && !isTransforming && !isSelected) onEditQuickNote() },
+                                        onToggleChecklist = { idx -> if (!isEditMode && !isTransforming && !isSelected) onToggleChecklist(idx) },
+                                        onSetWaterCups = { cups -> if (!isEditMode && !isTransforming && !isSelected) onSetWaterCups(cups) },
+                                        onToggleHabitDay = { day -> if (!isEditMode && !isTransforming && !isSelected) onToggleHabitDay(day) },
+                                        onSetMoodIndex = { idx -> if (!isEditMode && !isTransforming && !isSelected) onSetMoodIndex(idx) },
+                                        onOpenWeather = { if (!isEditMode && !isTransforming && !isSelected) onOpenWeather() },
+                                        onOpenEssential = { if (!isEditMode && !isTransforming && !isSelected) onOpenEssential() },
+                                        onOpenSettings = { if (!isEditMode && !isTransforming && !isSelected) onOpenSettings() },
+                                        onOpenGlyphEditor = { if (!isEditMode && !isTransforming && !isSelected) onOpenGlyphEditor() }
                                     )
                                 }
                             }
@@ -786,7 +815,7 @@ fun ResizableGridCanvas(
                                     appWidgetHost = appWidgetHost,
                                     widthDp = (currentWDp - 10.dp).coerceAtLeast(48.dp),
                                     heightDp = (currentHDp - 10.dp).coerceAtLeast(48.dp),
-                                    blockTouches = isEditMode || isTransforming
+                                    blockTouches = isEditMode || isTransforming || (isSelected && isResizable)
                                 )
                             }
                         }
@@ -797,6 +826,154 @@ fun ResizableGridCanvas(
                                 activeCorner = transform?.activeCorner
                             )
                         }
+                    }
+                }
+            }
+
+            // 3. Compact Floating Popup Menu right above the held item (when released without dragging < 8.dp)
+            val activePopup = popupItem?.let { p -> latestItems.firstOrNull { it.id == p.id } ?: p }
+            if (activePopup != null && activeTransform == null) {
+                val popupW = 196.dp
+                val popupWPx = with(density) { popupW.toPx() }
+                val marginPx = with(density) { 8.dp.toPx() }
+                val estPopupHPx = with(density) { 148.dp.toPx() }
+
+                val itemCenterX = (activePopup.col + activePopup.colSpan * 0.5f) * cellW
+                val popupX = (itemCenterX - popupWPx / 2f)
+                    .coerceIn(marginPx, (gridWidthPx - popupWPx - marginPx).coerceAtLeast(marginPx))
+
+                val aboveTop = activePopup.row * cellH - estPopupHPx - marginPx
+                val belowTop = (activePopup.row + activePopup.rowSpan) * cellH + marginPx
+                val popupY = (if (aboveTop >= marginPx) aboveTop else belowTop)
+                    .coerceIn(marginPx, (gridHeightPx - estPopupHPx - marginPx).coerceAtLeast(marginPx))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(59f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { popupItem = null }
+                )
+
+                val itemTitle = when (activePopup) {
+                    is HomeItem.App -> appsByPackage[activePopup.packageName]?.label ?: activePopup.packageName
+                    is HomeItem.Folder -> activePopup.title.ifBlank { "Folder" }
+                    is HomeItem.BuiltInWidget -> activePopup.widgetType.title
+                    is HomeItem.ExternalWidget -> "Widget"
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surface,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier
+                        .offset { IntOffset(popupX.roundToInt(), popupY.roundToInt()) }
+                        .width(popupW)
+                        .zIndex(60f)
+                        .border(1.dp, colors.hairline, RoundedCornerShape(18.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {}
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(
+                            text = itemTitle,
+                            color = colors.muted,
+                            fontSize = 11.sp,
+                            fontFamily = NothingDotFont,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        HorizontalDivider(color = colors.hairline)
+                        when (activePopup) {
+                            is HomeItem.App -> {
+                                if (!AppRepository.isBuiltIn(activePopup.packageName)) {
+                                    Text(
+                                        text = "App info",
+                                        color = colors.onSurface,
+                                        fontSize = 13.sp,
+                                        fontFamily = NothingSansFont,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                popupItem = null
+                                                SafeIntents.openAppInfo(context, activePopup.packageName)
+                                            }
+                                            .padding(vertical = 8.dp)
+                                    )
+                                    HorizontalDivider(color = colors.hairline.copy(alpha = 0.5f))
+                                }
+                            }
+                            is HomeItem.Folder -> {
+                                Text(
+                                    text = "Rename",
+                                    color = colors.onSurface,
+                                    fontSize = 13.sp,
+                                    fontFamily = NothingSansFont,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            popupItem = null
+                                            latestOnFolderClick(activePopup)
+                                        }
+                                        .padding(vertical = 8.dp)
+                                )
+                                HorizontalDivider(color = colors.hairline.copy(alpha = 0.5f))
+                                Text(
+                                    text = "Resize",
+                                    color = colors.onSurface,
+                                    fontSize = 13.sp,
+                                    fontFamily = NothingSansFont,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            popupItem = null
+                                            latestOnSelectItem(activePopup.id)
+                                        }
+                                        .padding(vertical = 8.dp)
+                                )
+                                HorizontalDivider(color = colors.hairline.copy(alpha = 0.5f))
+                            }
+                            is HomeItem.BuiltInWidget, is HomeItem.ExternalWidget -> {
+                                Text(
+                                    text = "Resize",
+                                    color = colors.onSurface,
+                                    fontSize = 13.sp,
+                                    fontFamily = NothingSansFont,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            popupItem = null
+                                            latestOnSelectItem(activePopup.id)
+                                        }
+                                        .padding(vertical = 8.dp)
+                                )
+                                HorizontalDivider(color = colors.hairline.copy(alpha = 0.5f))
+                            }
+                        }
+                        Text(
+                            text = "Remove",
+                            color = colors.red,
+                            fontSize = 13.sp,
+                            fontFamily = NothingSansFont,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    popupItem = null
+                                    latestOnSelectItem(null)
+                                    latestOnRemoveItem(activePopup)
+                                }
+                                .padding(vertical = 8.dp)
+                        )
                     }
                 }
             }

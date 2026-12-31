@@ -85,7 +85,8 @@ enum class BuiltInWidgetType(
     STORAGE_BAR("Storage", "Live internal storage usage", "SYSTEM", 2, 1, 1, 1),
     RAM_BAR("Memory (RAM)", "Live device memory usage", "SYSTEM", 2, 1, 1, 1),
     NETWORK_STATUS("Network", "Live Wi-Fi / Cellular status", "SYSTEM", 2, 1, 1, 1),
-    UPTIME_CARD("Device Uptime", "Time since boot & OS version", "SYSTEM", 2, 1, 1, 1)
+    UPTIME_CARD("Device Uptime", "Time since boot & OS version", "SYSTEM", 2, 1, 1, 1),
+    GLYPH_MATRIX("Glyph Matrix", "Custom dot-matrix art, clock & animations", "TOOLS", 2, 2, 1, 1)
 }
 
 sealed class HomeItem {

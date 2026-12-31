@@ -60,10 +60,24 @@ data class LauncherSettings(
     val quickSettingsBoxX: Float = 1f,
     val quickSettingsBoxY: Float = 0f,
     val quickSettingsBoxScale: Float = 1f,
-    val quickSettingsAnywhere: Boolean = false
+    val quickSettingsAnywhere: Boolean = false,
+    val glyphDesigns: List<GlyphDesign> = GlyphPresets.builtInDesigns(),
+    val activeGlyphDesignId: String = "preset_pulse",
+    val glyphAlwaysOn: Boolean = false,
+    val glyphFlipToMute: Boolean = false,
+    val glyphVolumeIndicator: Boolean = true,
+    val glyphProgress: Boolean = true,
+    val glyphTimerMinutes: Int = 10,
+    val glyphTimerMuteAlarm: Boolean = false,
+    val glyphTimerAutoPopup: Boolean = false
 ) {
     val monochromeIcons: Boolean get() = iconStyleMode != LauncherPrefs.ICON_STYLE_SYSTEM
     val redAccentIcons: Boolean get() = iconStyleMode == LauncherPrefs.ICON_STYLE_NOTHING_RED
+
+    val activeGlyphDesign: GlyphDesign
+        get() = glyphDesigns.firstOrNull { it.id == activeGlyphDesignId }
+            ?: glyphDesigns.firstOrNull()
+            ?: GlyphPresets.ringPulsePreset()
 }
 
 class LauncherPrefs(context: Context) {
@@ -158,7 +172,17 @@ class LauncherPrefs(context: Context) {
             quickSettingsBoxX = prefs.getFloat(KEY_QS_BOX_X, 1f).coerceIn(0f, 1f),
             quickSettingsBoxY = prefs.getFloat(KEY_QS_BOX_Y, 0f).coerceIn(0f, 0.45f),
             quickSettingsBoxScale = prefs.getFloat(KEY_QS_BOX_SCALE, 1f).coerceIn(0.75f, 1.5f),
-            quickSettingsAnywhere = prefs.getBoolean(KEY_QS_ANYWHERE, false)
+            quickSettingsAnywhere = prefs.getBoolean(KEY_QS_ANYWHERE, false),
+            glyphDesigns = GlyphJson.decodeDesignList(prefs.getString(KEY_GLYPH_DESIGNS_JSON, null))
+                ?: GlyphPresets.builtInDesigns(),
+            activeGlyphDesignId = prefs.getString(KEY_ACTIVE_GLYPH_ID, "preset_pulse") ?: "preset_pulse",
+            glyphAlwaysOn = prefs.getBoolean(KEY_GLYPH_ALWAYS_ON, false),
+            glyphFlipToMute = prefs.getBoolean(KEY_GLYPH_FLIP_MUTE, false),
+            glyphVolumeIndicator = prefs.getBoolean(KEY_GLYPH_VOLUME_IND, true),
+            glyphProgress = prefs.getBoolean(KEY_GLYPH_PROGRESS, true),
+            glyphTimerMinutes = prefs.getInt(KEY_GLYPH_TIMER_MIN, 10).coerceIn(1, 60),
+            glyphTimerMuteAlarm = prefs.getBoolean(KEY_GLYPH_TIMER_MUTE, false),
+            glyphTimerAutoPopup = prefs.getBoolean(KEY_GLYPH_TIMER_POPUP, false)
         )
     }
 
@@ -210,6 +234,15 @@ class LauncherPrefs(context: Context) {
             .putFloat(KEY_QS_BOX_Y, updated.quickSettingsBoxY)
             .putFloat(KEY_QS_BOX_SCALE, updated.quickSettingsBoxScale)
             .putBoolean(KEY_QS_ANYWHERE, updated.quickSettingsAnywhere)
+            .putString(KEY_GLYPH_DESIGNS_JSON, GlyphJson.encodeDesignList(updated.glyphDesigns))
+            .putString(KEY_ACTIVE_GLYPH_ID, updated.activeGlyphDesignId)
+            .putBoolean(KEY_GLYPH_ALWAYS_ON, updated.glyphAlwaysOn)
+            .putBoolean(KEY_GLYPH_FLIP_MUTE, updated.glyphFlipToMute)
+            .putBoolean(KEY_GLYPH_VOLUME_IND, updated.glyphVolumeIndicator)
+            .putBoolean(KEY_GLYPH_PROGRESS, updated.glyphProgress)
+            .putInt(KEY_GLYPH_TIMER_MIN, updated.glyphTimerMinutes)
+            .putBoolean(KEY_GLYPH_TIMER_MUTE, updated.glyphTimerMuteAlarm)
+            .putBoolean(KEY_GLYPH_TIMER_POPUP, updated.glyphTimerAutoPopup)
             .apply()
     }
 
@@ -259,6 +292,38 @@ class LauncherPrefs(context: Context) {
         it.copy(quickSettingsBoxScale = scale.coerceIn(0.75f, 1.5f))
     }
     fun setQuickSettingsAnywhere(anywhere: Boolean) = update { it.copy(quickSettingsAnywhere = anywhere) }
+
+    fun setActiveGlyphDesign(id: String) = update { state ->
+        if (state.glyphDesigns.any { it.id == id }) state.copy(activeGlyphDesignId = id) else state
+    }
+
+    fun saveGlyphDesign(design: GlyphDesign, setActive: Boolean = true) = update { state ->
+        val existingIdx = state.glyphDesigns.indexOfFirst { it.id == design.id }
+        val nextList = if (existingIdx >= 0) {
+            state.glyphDesigns.toMutableList().apply { this[existingIdx] = design }
+        } else {
+            state.glyphDesigns + design
+        }
+        state.copy(
+            glyphDesigns = nextList,
+            activeGlyphDesignId = if (setActive) design.id else state.activeGlyphDesignId
+        )
+    }
+
+    fun deleteGlyphDesign(id: String) = update { state ->
+        if (state.glyphDesigns.size <= 1) return@update state
+        val nextList = state.glyphDesigns.filterNot { it.id == id }
+        val nextActive = if (state.activeGlyphDesignId == id) nextList.first().id else state.activeGlyphDesignId
+        state.copy(glyphDesigns = nextList, activeGlyphDesignId = nextActive)
+    }
+
+    fun setGlyphAlwaysOn(v: Boolean) = update { it.copy(glyphAlwaysOn = v) }
+    fun setGlyphFlipToMute(v: Boolean) = update { it.copy(glyphFlipToMute = v) }
+    fun setGlyphVolumeIndicator(v: Boolean) = update { it.copy(glyphVolumeIndicator = v) }
+    fun setGlyphProgress(v: Boolean) = update { it.copy(glyphProgress = v) }
+    fun setGlyphTimerMinutes(m: Int) = update { it.copy(glyphTimerMinutes = m.coerceIn(1, 60)) }
+    fun setGlyphTimerMuteAlarm(v: Boolean) = update { it.copy(glyphTimerMuteAlarm = v) }
+    fun setGlyphTimerAutoPopup(v: Boolean) = update { it.copy(glyphTimerAutoPopup = v) }
 
     fun resetLauncherSettings() = update { state ->
         val defaults = LauncherSettings()
@@ -861,5 +926,14 @@ class LauncherPrefs(context: Context) {
         private const val KEY_QS_BOX_Y = "qs_box_y"
         private const val KEY_QS_BOX_SCALE = "qs_box_scale"
         private const val KEY_QS_ANYWHERE = "qs_anywhere"
+        private const val KEY_GLYPH_DESIGNS_JSON = "glyph_designs_json"
+        private const val KEY_ACTIVE_GLYPH_ID = "active_glyph_id"
+        private const val KEY_GLYPH_ALWAYS_ON = "glyph_always_on"
+        private const val KEY_GLYPH_FLIP_MUTE = "glyph_flip_mute"
+        private const val KEY_GLYPH_VOLUME_IND = "glyph_volume_ind"
+        private const val KEY_GLYPH_PROGRESS = "glyph_progress"
+        private const val KEY_GLYPH_TIMER_MIN = "glyph_timer_min"
+        private const val KEY_GLYPH_TIMER_MUTE = "glyph_timer_mute"
+        private const val KEY_GLYPH_TIMER_POPUP = "glyph_timer_popup"
     }
 }

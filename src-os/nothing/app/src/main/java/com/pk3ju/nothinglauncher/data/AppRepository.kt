@@ -94,7 +94,8 @@ class AppRepository(private val context: Context) {
             val builtIns = listOf(
                 AppInfo(NOTHING_SETTINGS_PACKAGE, "NothingSettings", "Nothing Settings"),
                 AppInfo(NOTHING_WEATHER_PACKAGE, "NothingWeather", "Weather"),
-                AppInfo(ESSENTIAL_SPACE_PACKAGE, "EssentialSpace", "Essential Space")
+                AppInfo(ESSENTIAL_SPACE_PACKAGE, "EssentialSpace", "Essential Space"),
+                AppInfo(NOTHING_GLYPH_PACKAGE, "NothingGlyph", "Glyph Matrix")
             )
             val unique = (loaded.filter { it.packageName != appContext.packageName } + builtIns)
                 .distinctBy { it.packageName }
@@ -108,11 +109,13 @@ class AppRepository(private val context: Context) {
         const val NOTHING_SETTINGS_PACKAGE = "com.pk3ju.nothinglauncher.settings"
         const val NOTHING_WEATHER_PACKAGE = "com.pk3ju.nothinglauncher.weather"
         const val ESSENTIAL_SPACE_PACKAGE = "com.pk3ju.nothinglauncher.essential"
+        const val NOTHING_GLYPH_PACKAGE = "com.pk3ju.nothinglauncher.glyph"
 
         val BUILT_IN_PACKAGES = setOf(
             NOTHING_SETTINGS_PACKAGE,
             NOTHING_WEATHER_PACKAGE,
-            ESSENTIAL_SPACE_PACKAGE
+            ESSENTIAL_SPACE_PACKAGE,
+            NOTHING_GLYPH_PACKAGE
         )
 
         fun isBuiltIn(packageName: String): Boolean = packageName in BUILT_IN_PACKAGES

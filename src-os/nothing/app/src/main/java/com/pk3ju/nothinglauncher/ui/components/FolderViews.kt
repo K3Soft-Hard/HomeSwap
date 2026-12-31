@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -53,6 +54,7 @@ fun NothingFolderTile(
     folder: HomeItem.Folder,
     appsByPackage: Map<String, AppInfo>,
     settings: LauncherSettings,
+    iconSize: Dp = 56.dp,
     interactive: Boolean = false,
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -61,60 +63,105 @@ fun NothingFolderTile(
     val apps = remember(folder.packages, appsByPackage) {
         folder.packages.mapNotNull { appsByPackage[it] }
     }
-    val isExpandedTile = folder.colSpan >= 2 || folder.rowSpan >= 2
-    val shape = if (!isExpandedTile && settings.circleIcons) CircleShape else RoundedCornerShape(24.dp)
+    val isOneByOne = folder.colSpan == 1 && folder.rowSpan == 1
+    val shape = when {
+        isOneByOne && settings.circleIcons -> CircleShape
+        isOneByOne -> RoundedCornerShape(18.dp)
+        else -> RoundedCornerShape(24.dp)
+    }
 
-    BoxWithConstraints(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxSize()
-            .clip(shape)
-            .background(colors.surface)
-            .then(if (colors.isLight) Modifier.border(1.dp, colors.hairline, shape) else Modifier)
-            .then(if (interactive) Modifier.clickable { onClick() } else Modifier)
-            .padding(if (isExpandedTile) 10.dp else 7.dp)
-    ) {
-        val count = apps.size
-        val maxPreview = if (isExpandedTile) 9 else 4
-        val previewApps = apps.take(maxPreview)
-        val effectiveCount = previewApps.size.coerceAtLeast(1)
-
-        val cols = when {
-            effectiveCount == 1 -> 1
-            effectiveCount == 2 -> 2
-            !isExpandedTile -> 2
-            folder.rowSpan == 1 && folder.colSpan >= 2 -> effectiveCount.coerceAtMost(4)
-            effectiveCount <= 4 -> 2
-            else -> 3
+    if (isOneByOne) {
+        val gap = 3.dp
+        val miniIconSize = if (settings.circleIcons) {
+            ((iconSize * 0.66f - gap) / 2f).coerceIn(10.dp, 24.dp)
+        } else {
+            ((iconSize * 0.74f - gap) / 2f).coerceIn(10.dp, 26.dp)
         }
-        val rowCount = ceil(effectiveCount / cols.toFloat()).toInt().coerceAtLeast(1)
-        val gap = if (isExpandedTile) 6.dp else 4.dp
+        val previewApps = apps.take(4)
+        val rows = previewApps.chunked(2)
 
-        val availW = (maxWidth - gap * (cols - 1)).coerceAtLeast(16.dp)
-        val availH = (maxHeight - gap * (rowCount - 1)).coerceAtLeast(16.dp)
-        val fillFactor = if (!isExpandedTile && settings.circleIcons) 0.78f else 0.90f
-        val iconSize = (minOf(availW / cols, availH / rowCount) * fillFactor).coerceIn(18.dp, 64.dp)
-        val rows = previewApps.chunked(cols)
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(gap),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .size(iconSize)
+                .clip(shape)
+                .background(colors.surface)
+                .then(if (colors.isLight) Modifier.border(0.75.dp, colors.hairline, shape) else Modifier)
+                .then(if (interactive) Modifier.clickable { onClick() } else Modifier)
         ) {
-            rows.forEach { rowApps ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    rowApps.forEach { app ->
-                        NothingAppIcon(
-                            app = app,
-                            monochrome = settings.monochromeIcons,
-                            iconStyleMode = settings.iconStyleMode,
-                            circleShape = settings.circleIcons,
-                            showLabel = false,
-                            iconSize = iconSize,
-                            interactive = false
-                        )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(gap),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                rows.forEach { rowApps ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowApps.forEach { app ->
+                            NothingAppIcon(
+                                app = app,
+                                monochrome = settings.monochromeIcons,
+                                iconStyleMode = settings.iconStyleMode,
+                                circleShape = settings.circleIcons,
+                                showLabel = false,
+                                iconSize = miniIconSize,
+                                interactive = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        BoxWithConstraints(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .fillMaxSize()
+                .clip(shape)
+                .background(colors.surface)
+                .then(if (colors.isLight) Modifier.border(1.dp, colors.hairline, shape) else Modifier)
+                .then(if (interactive) Modifier.clickable { onClick() } else Modifier)
+                .padding(10.dp)
+        ) {
+            val previewApps = apps.take(9)
+            val effectiveCount = previewApps.size.coerceAtLeast(1)
+
+            val cols = when {
+                effectiveCount == 1 -> 1
+                effectiveCount == 2 -> 2
+                folder.rowSpan == 1 && folder.colSpan >= 2 -> effectiveCount.coerceAtMost(4)
+                effectiveCount <= 4 -> 2
+                else -> 3
+            }
+            val rowCount = ceil(effectiveCount / cols.toFloat()).toInt().coerceAtLeast(1)
+            val gap = 6.dp
+
+            val availW = (maxWidth - gap * (cols - 1)).coerceAtLeast(16.dp)
+            val availH = (maxHeight - gap * (rowCount - 1)).coerceAtLeast(16.dp)
+            val cellIconSize = (minOf(availW / cols, availH / rowCount) * 0.90f).coerceIn(18.dp, 64.dp)
+            val rows = previewApps.chunked(cols)
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(gap),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                rows.forEach { rowApps ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowApps.forEach { app ->
+                            NothingAppIcon(
+                                app = app,
+                                monochrome = settings.monochromeIcons,
+                                iconStyleMode = settings.iconStyleMode,
+                                circleShape = settings.circleIcons,
+                                showLabel = false,
+                                iconSize = cellIconSize,
+                                interactive = false
+                            )
+                        }
                     }
                 }
             }

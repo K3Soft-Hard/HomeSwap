@@ -150,7 +150,8 @@ fun LauncherHomeScreen(
     var isWidgetPickerOpen by remember { mutableStateOf(false) }
     var isWallpaperQuickSheetOpen by remember { mutableStateOf(false) }
     var isNoteEditorOpen by remember { mutableStateOf(false) }
-    var appHoldMenuItem by remember { mutableStateOf<HomeItem.App?>(null) }
+    var isGlyphEditorOpen by remember { mutableStateOf(false) }
+    var isHomeMenuOpen by remember { mutableStateOf(false) }
     var expandedFolderId by remember { mutableStateOf<String?>(null) }
     var dockReplaceSlot by remember { mutableStateOf<Int?>(null) }
 
@@ -238,6 +239,11 @@ fun LauncherHomeScreen(
                 isEditMode = false
                 selectedItemId = null
                 isEssentialOpen = true
+            }
+            AppRepository.NOTHING_GLYPH_PACKAGE -> {
+                isEditMode = false
+                selectedItemId = null
+                isGlyphEditorOpen = true
             }
             else -> SafeIntents.launchApp(context, packageName)
         }
@@ -355,19 +361,21 @@ fun LauncherHomeScreen(
                 isWidgetPickerOpen ||
                 isWallpaperQuickSheetOpen ||
                 isNoteEditorOpen ||
+                isGlyphEditorOpen ||
                 isSettingsOpen ||
                 isWeatherOpen ||
                 isEssentialOpen ||
                 isQsVisible ||
                 isDrawerVisible ||
-                appHoldMenuItem != null ||
+                isHomeMenuOpen ||
                 expandedFolderId != null ||
                 pagerState.currentPage != settings.mainPage
         ) {
             when {
-                appHoldMenuItem != null -> appHoldMenuItem = null
+                isHomeMenuOpen -> isHomeMenuOpen = false
                 expandedFolderId != null -> expandedFolderId = null
                 isNoteEditorOpen -> isNoteEditorOpen = false
+                isGlyphEditorOpen -> isGlyphEditorOpen = false
                 isWallpaperQuickSheetOpen -> isWallpaperQuickSheetOpen = false
                 isWidgetPickerOpen -> isWidgetPickerOpen = false
                 isWeatherOpen -> isWeatherOpen = false
@@ -590,6 +598,26 @@ fun LauncherHomeScreen(
                         }
                     }
                 }
+            } else if (selectedItemId != null) {
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(NothingPalette.Red)
+                            .clickable { selectedItemId = null }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.Check, "Done", tint = NothingPalette.White, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("DONE RESIZING", color = NothingPalette.White, fontSize = 10.sp, fontFamily = NothingDotFont, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             } else {
                 Spacer(
                     Modifier
@@ -600,7 +628,7 @@ fun LauncherHomeScreen(
                                 onLongPress = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     selectedItemId = null
-                                    isEditMode = true
+                                    isHomeMenuOpen = true
                                 }
                             )
                         }
@@ -629,9 +657,9 @@ fun LauncherHomeScreen(
                     isEditMode = isEditMode,
                     selectedItemId = selectedItemId,
                     appWidgetHost = widgetController.appWidgetHost,
-                    onToggleEditMode = {
+                    onEmptySpaceLongPress = {
                         selectedItemId = null
-                        isEditMode = !isEditMode
+                        isHomeMenuOpen = true
                     },
                     onSelectItem = { id -> selectedItemId = id },
                     onDragStateChanged = { dragging, overRemove ->
@@ -654,7 +682,7 @@ fun LauncherHomeScreen(
                         prefs.resizeItem(itemId, newCol, newRow, newW, newH)
                     },
                     onLaunchPackage = ::launchAppOrBuiltIn,
-                    onAppHoldWithoutDrag = { appItem -> appHoldMenuItem = appItem },
+                    onItemHoldWithoutDrag = {},
                     onFolderClick = { folder -> expandedFolderId = folder.id },
                     onEditQuickNote = { isNoteEditorOpen = true },
                     onToggleChecklist = prefs::toggleChecklistItem,
@@ -663,11 +691,12 @@ fun LauncherHomeScreen(
                     onSetMoodIndex = prefs::setMoodIndex,
                     onOpenWeather = { launchAppOrBuiltIn(AppRepository.NOTHING_WEATHER_PACKAGE) },
                     onOpenEssential = { launchAppOrBuiltIn(AppRepository.ESSENTIAL_SPACE_PACKAGE) },
-                    onOpenSettings = { launchAppOrBuiltIn(AppRepository.NOTHING_SETTINGS_PACKAGE) }
+                    onOpenSettings = { launchAppOrBuiltIn(AppRepository.NOTHING_SETTINGS_PACKAGE) },
+                    onOpenGlyphEditor = { isGlyphEditorOpen = true }
                 )
             }
 
-            // Page Indicator Dots (long-pressing this strip also toggles Edit Mode even on 100%-full pages!)
+            // Page Indicator Dots (long-pressing this strip opens Home Menu even on 100%-full pages!)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -677,7 +706,7 @@ fun LauncherHomeScreen(
                             onLongPress = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 selectedItemId = null
-                                isEditMode = !isEditMode
+                                isHomeMenuOpen = true
                             }
                         )
                     }
@@ -958,6 +987,10 @@ fun LauncherHomeScreen(
                 allApps = allApps,
                 onEditHome = { isEditMode = true },
                 onOpenWidgetSheet = { isWidgetPickerOpen = true },
+                onOpenGlyphHub = {
+                    isSettingsOpen = false
+                    isGlyphEditorOpen = true
+                },
                 onResetLayout = {
                     settings.homeItems.filterIsInstance<HomeItem.ExternalWidget>().forEach { ext ->
                         widgetController.deleteWidgetId(ext.appWidgetId)
@@ -1050,6 +1083,14 @@ fun LauncherHomeScreen(
             )
         }
 
+        if (isGlyphEditorOpen) {
+            GlyphEditorOverlay(
+                settings = settings,
+                prefs = prefs,
+                onClose = { isGlyphEditorOpen = false }
+            )
+        }
+
         // Expanded Nothing OS Folder Dialog
         expandedFolder?.let { folder ->
             ExpandedFolderDialog(
@@ -1063,11 +1104,12 @@ fun LauncherHomeScreen(
             )
         }
 
-        // Minimal Quick Menu ONLY when holding an App Icon without dragging (NO Move option!)
-        appHoldMenuItem?.let { appItem ->
-            val appLabel = appsByPackage[appItem.packageName]?.label ?: appItem.packageName
-            val isBuiltIn = AppRepository.isBuiltIn(appItem.packageName)
-            Dialog(onDismissRequest = { appHoldMenuItem = null }) {
+        // Standard Home Menu opened by long-pressing empty home screen space
+        if (isHomeMenuOpen) {
+            val curPage = pagerState.currentPage
+            val isMainPage = curPage == settings.mainPage
+            val isCurPageEmpty = settings.homeItems.none { it.page == curPage }
+            Dialog(onDismissRequest = { isHomeMenuOpen = false }) {
                 Surface(
                     shape = RoundedCornerShape(26.dp),
                     color = colors.surface,
@@ -1076,74 +1118,78 @@ fun LauncherHomeScreen(
                         .border(1.dp, colors.hairline, RoundedCornerShape(26.dp))
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
-                        Text(appLabel, color = colors.onSurface, fontSize = 17.sp, fontFamily = NothingDotFont, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "HOME MENU",
+                            color = colors.onSurface,
+                            fontSize = 15.sp,
+                            fontFamily = NothingDotFont,
+                            letterSpacing = 1.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            HomeEditActionPill(Icons.Default.Widgets, "Widgets", Modifier.weight(1f)) {
+                                isHomeMenuOpen = false
+                                isWidgetPickerOpen = true
+                            }
+                            HomeEditActionPill(Icons.Default.Image, "Wallpaper", Modifier.weight(1f)) {
+                                isHomeMenuOpen = false
+                                isWallpaperQuickSheetOpen = true
+                            }
+                            HomeEditActionPill(Icons.Default.Settings, "Settings", Modifier.weight(1f)) {
+                                isHomeMenuOpen = false
+                                isSettingsOpen = true
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
                         HorizontalDivider(color = colors.hairline)
-                        if (settings.pageCount > 1) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                if (pagerState.currentPage > 0) {
-                                    TextButton(
-                                        onClick = {
-                                            val target = pagerState.currentPage - 1
-                                            prefs.moveItemToPage(appItem.id, target)
-                                            appHoldMenuItem = null
-                                            scope.launch { pagerState.animateScrollToPage(target) }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("‹ Prev page", color = colors.onSurface, fontFamily = NothingSansFont)
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Page ${curPage + 1} / ${settings.pageCount}" + if (isMainPage) " · Main" else "",
+                                color = colors.muted,
+                                fontSize = 12.sp,
+                                fontFamily = NothingSansFont
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!isMainPage) {
+                                    TextButton(onClick = { prefs.setMainPage(curPage) }) {
+                                        Text("Set Main", color = colors.onSurface, fontSize = 12.sp, fontFamily = NothingSansFont)
                                     }
                                 }
-                                if (pagerState.currentPage < settings.pageCount - 1) {
-                                    TextButton(
-                                        onClick = {
-                                            val target = pagerState.currentPage + 1
-                                            prefs.moveItemToPage(appItem.id, target)
-                                            appHoldMenuItem = null
-                                            scope.launch { pagerState.animateScrollToPage(target) }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Next page ›", color = colors.onSurface, fontFamily = NothingSansFont)
+                                TextButton(onClick = {
+                                    val newIdx = settings.pageCount
+                                    prefs.addPage()
+                                    isHomeMenuOpen = false
+                                    scope.launch { pagerState.animateScrollToPage(newIdx) }
+                                }) {
+                                    Text("+ Page", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
+                                }
+                                if (settings.pageCount > 1 && isCurPageEmpty) {
+                                    TextButton(onClick = {
+                                        val removedWidgetIds = prefs.deletePage(curPage)
+                                        removedWidgetIds.forEach { widgetController.deleteWidgetId(it) }
+                                        isHomeMenuOpen = false
+                                        scope.launch {
+                                            pagerState.animateScrollToPage((curPage - 1).coerceAtLeast(0))
+                                        }
+                                    }) {
+                                        Text("Remove page", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont)
                                     }
                                 }
                             }
                         }
-                        if (!isBuiltIn) {
-                            TextButton(
-                                onClick = {
-                                    SafeIntents.openAppInfo(context, appItem.packageName)
-                                    appHoldMenuItem = null
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("App info", color = colors.onSurface, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
-                            }
-                        }
                         TextButton(
-                            onClick = {
-                                appHoldMenuItem = null
-                                selectedItemId = null
-                                isEditMode = true
-                            },
+                            onClick = { isHomeMenuOpen = false },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Edit home screen", color = colors.onSurface, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
-                        }
-                        TextButton(
-                            onClick = {
-                                deleteHomeItem(appItem)
-                                appHoldMenuItem = null
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Remove from home", color = colors.red, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
-                        }
-                        TextButton(
-                            onClick = { appHoldMenuItem = null },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Cancel", color = colors.muted, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
+                            Text("Close", color = colors.muted, fontFamily = NothingSansFont)
                         }
                     }
                 }
