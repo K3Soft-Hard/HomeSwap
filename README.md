@@ -1,7 +1,4 @@
 <div align="center">
-
-  <img src="assets/banner.jpg" alt="HomeSwap Banner" width="100%" />
-
   <h1>HomeSwap</h1>
   <p><strong>Switch between lightweight, zero-root Android OS-inspired launchers from one hub.</strong></p>
 
@@ -85,9 +82,8 @@
 * **Info:** Flat dark launcher inspired by Nothing OS. Includes Black & White and Nothing Red (`#D71921`) color schemes, a monochrome icon pack, ~50 built-in widgets, a Weather app clone, an Essential Space clone powered by a small AI model, an in-launcher Quick Settings overlay with a live media volume slider, an optional hidden corner trigger, and a tile editor.
 
 <p align="center">
-  <img src="assets/screenshots/nothing-1.jpg" width="30%" alt="Nothing OS Screenshot 1" />
-  <img src="assets/screenshots/nothing-2.jpg" width="30%" alt="Nothing OS Screenshot 2" />
-  <img src="assets/screenshots/nothing-3.jpg" width="30%" alt="Nothing OS Screenshot 3" />
+  <img src="nothing-1.jpg" width="30%" alt="Nothing OS Screenshot 1" />
+  <img src="nothing-2.jpg" width="30%" alt="Nothing OS Screenshot 2" />
 </p>
 
 #### Nothing OS: My Clone vs. Real OS
