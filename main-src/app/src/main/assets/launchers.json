@@ -1,0 +1,26 @@
+[
+  {
+    "id": "system_launcher",
+    "name": "System Launcher",
+    "type": "Stock Android",
+    "description": "## System Launcher\nYour device's built-in **stock home screen**.",
+    "link": "",
+    "packageName": ""
+  },
+  {
+    "id": "nothing_os",
+    "name": "Nothing OS",
+    "type": "Nothing OS",
+    "description": "## Nothing OS\n- **Nothing OS Design:** Styled after Nothing OS with Dark and Light modes, B&W or Red accent themes, and launcher-only wallpapers (pick a photo or preset just for your home screen without changing your phone's main wallpaper).\n- **56 Nothing-Styled Widgets:** Clocks, weather, battery, calendar, compass, pedometer, quick notes, checklists, habits, water & mood trackers, dice, media/volume controls, quick toggles, and more, all resizable directly from their corners, plus support for your phone's regular app widgets.\n- **Custom Icon Styles:** Switch between your original app icons, pure Black & White Nothing icons, or B&W icons with Nothing Red highlights, in circle or rounded-square shapes.\n- **Full Home Screen Editing:** Drag apps and widgets freely across multiple pages, drop apps together to make folders, resize folders and widgets, customize your grid size (up to large tablet layouts), and set any page as your main home screen.\n\n### Built-in Nothing Apps\n- **Nothing Settings:** Customize themes, grids, dock, hidden apps, and back up/restore your entire setup.\n- **Nothing Weather:** Live local or custom-city weather in Nothing's dot-matrix style.\n- **Essential Space:** Organize and browse your screenshots and notes in one place.\n- **Nothing Quick Panel:** Optional pull-down Quick Settings panel with a live volume slider, flashlight, Wi-Fi/Bluetooth shortcuts, and fun interactive tiles like Dice, Coin Flip, Breathing, Stopwatch, and Counter, all movable and resizable.\n- **Clean App Drawer:** Swipe up from anywhere to open your apps in a grid or list, search from the bottom bar, and hide apps you don't want to see.",
+    "link": "https://github.com/K3Soft-Hard/HomeSwap/blob/main/download-os/nothing.apk?raw=true",
+    "packageName": "com.pk3ju.nothinglauncher"
+  },
+  {
+    "id": "pixel_os",
+    "name": "Pixel OS",
+    "type": "Pixel OS",
+    "description": "## Pixel OS\nClean Material You home experience with At a Glance, themed icons, and smooth gesture navigation.\n\n- Standalone copy launcher\n- Tap **Download** to open the page in your browser\n- Tap **Switch** to open the launcher picker",
+    "link": "https://example.com/pixel-os",
+    "packageName": "com.pk3ju.pixellauncher"
+  }
+]
