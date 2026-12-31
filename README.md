@@ -67,8 +67,8 @@
 ## HomeSwap Hub
 
 <p align="center">
-  <img src="assets/screenshots/homeswap-1.jpg" width="32%" alt="HomeSwap Hub 1" />
-  <img src="assets/screenshots/homeswap-2.jpg" width="32%" alt="HomeSwap Hub 2" />
+  <img src="homeswap-1.jpg" width="32%" alt="HomeSwap Hub 1" />
+  <img src="homeswap-2.jpg" width="32%" alt="HomeSwap Hub 2" />
 </p>
 
 ---
