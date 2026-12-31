@@ -1,7 +1,10 @@
 package com.pk3ju.nothinglauncher.ui.screens
 
+import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
@@ -264,6 +268,33 @@ fun GlyphEditorOverlay(
         updateCurrentFrame { pix -> pix[row * w + col] = brushValue }
     }
 
+    var showEmojiDialog by remember { mutableStateOf(false) }
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        val d = editingDraft
+        if (uri != null && d != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            }.getOrNull()?.let { bmp ->
+                val converted = GlyphMatrixMath.convertBitmapToGlyph(
+                    bitmap = bmp,
+                    width = d.width,
+                    height = d.height,
+                    maskCircular = d.maskCircular
+                )
+                bmp.recycle()
+                isPlaying = false
+                updateCurrentFrame { pix ->
+                    for (i in pix.indices) pix[i] = converted.pixels.getOrElse(i) { 0 }
+                }
+                Toast.makeText(context, "PNG applied to frame ${selectedFrameIdx + 1}", Toast.LENGTH_SHORT).show()
+            } ?: Toast.makeText(context, "Could not decode image", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = Modifier
@@ -421,6 +452,183 @@ fun GlyphEditorOverlay(
                     ) { Text("Clear", color = colors.muted, fontSize = 12.sp, fontFamily = NothingSansFont) }
                 }
 
+                Spacer(Modifier.height(8.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.surface)
+                            .clickable { imagePickerLauncher.launch("image/*") }
+                            .padding(vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = if (curEditing.mode == GlyphMode.ANIMATION) "From PNG (F${selectedFrameIdx + 1})" else "From PNG",
+                            color = colors.onSurface,
+                            fontSize = 12.sp,
+                            fontFamily = NothingSansFont,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.surface)
+                            .clickable { showEmojiDialog = true }
+                            .padding(vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = if (curEditing.mode == GlyphMode.ANIMATION) "Emoji (F${selectedFrameIdx + 1})" else "Emoji",
+                            color = colors.onSurface,
+                            fontSize = 12.sp,
+                            fontFamily = NothingSansFont,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                if (showEmojiDialog) {
+                    var emojiInput by remember { mutableStateOf("⚡") }
+                    var invertEmoji by remember { mutableStateOf(false) }
+                    val previewFrame = remember(emojiInput, invertEmoji, curEditing.width, curEditing.height, curEditing.maskCircular) {
+                        GlyphMatrixMath.convertEmojiToGlyph(
+                            emoji = emojiInput,
+                            width = curEditing.width,
+                            height = curEditing.height,
+                            maskCircular = curEditing.maskCircular,
+                            invert = invertEmoji
+                        )
+                    }
+                    val previewDesign = remember(previewFrame, curEditing.width, curEditing.height, curEditing.maskCircular) {
+                        curEditing.copy(
+                            mode = GlyphMode.STATIC,
+                            frames = listOf(previewFrame)
+                        )
+                    }
+                    Dialog(onDismissRequest = { showEmojiDialog = false }) {
+                        Surface(
+                            shape = RoundedCornerShape(26.dp),
+                            color = colors.surface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, colors.hairline, RoundedCornerShape(26.dp))
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(20.dp)
+                            ) {
+                                Text(
+                                    text = "Emoji to Glyph",
+                                    color = colors.onSurface,
+                                    fontSize = 18.sp,
+                                    fontFamily = NothingHeaderFont,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Type or paste any emoji to render onto the current frame",
+                                    color = colors.muted,
+                                    fontSize = 12.sp,
+                                    fontFamily = NothingSansFont,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(14.dp))
+
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(150.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black)
+                                        .border(1.dp, colors.hairline, CircleShape)
+                                        .padding(12.dp)
+                                ) {
+                                    GlyphMatrixCanvas(
+                                        design = previewDesign,
+                                        frameIndex = 0,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+
+                                Spacer(Modifier.height(14.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(colors.surfaceElevated)
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    BasicTextField(
+                                        value = emojiInput,
+                                        onValueChange = { emojiInput = it.take(4) },
+                                        singleLine = true,
+                                        cursorBrush = SolidColor(colors.red),
+                                        textStyle = TextStyle(
+                                            color = colors.onSurface,
+                                            fontSize = 22.sp,
+                                            textAlign = TextAlign.Center
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Invert brightness", color = colors.onSurface, fontSize = 13.sp, fontFamily = NothingSansFont)
+                                    Switch(
+                                        checked = invertEmoji,
+                                        onCheckedChange = { invertEmoji = it },
+                                        colors = SwitchDefaults.colors(checkedThumbColor = colors.onRed, checkedTrackColor = colors.red)
+                                    )
+                                }
+
+                                Spacer(Modifier.height(14.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(colors.surfaceElevated)
+                                            .clickable { showEmojiDialog = false }
+                                            .padding(vertical = 11.dp)
+                                    ) {
+                                        Text("Cancel", color = colors.onSurface, fontSize = 13.sp, fontFamily = NothingSansFont)
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(colors.red)
+                                            .clickable {
+                                                isPlaying = false
+                                                updateCurrentFrame { pix ->
+                                                    for (i in pix.indices) pix[i] = previewFrame.pixels.getOrElse(i) { 0 }
+                                                }
+                                                showEmojiDialog = false
+                                            }
+                                            .padding(vertical = 11.dp)
+                                    ) {
+                                        Text("Apply", color = colors.onRed, fontSize = 13.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (curEditing.mode == GlyphMode.ANIMATION) {
                     Spacer(Modifier.height(12.dp))
                     Column(
@@ -530,6 +738,116 @@ fun GlyphEditorOverlay(
                                         }
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) { Text("Del", color = colors.red, fontSize = 11.sp, fontFamily = NothingSansFont) }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        var showScrollTextDialog by remember { mutableStateOf(false) }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.surfaceElevated)
+                                .clickable { showScrollTextDialog = true }
+                                .padding(vertical = 9.dp)
+                        ) {
+                            Text(
+                                text = "Scroll Text",
+                                color = colors.onSurface,
+                                fontSize = 12.sp,
+                                fontFamily = NothingSansFont,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        if (showScrollTextDialog) {
+                            var textInput by remember { mutableStateOf("NOTHING") }
+                            Dialog(onDismissRequest = { showScrollTextDialog = false }) {
+                                Surface(
+                                    shape = RoundedCornerShape(26.dp),
+                                    color = colors.surface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, colors.hairline, RoundedCornerShape(26.dp))
+                                ) {
+                                    Column(modifier = Modifier.padding(20.dp)) {
+                                        Text(
+                                            text = "Scroll Text",
+                                            color = colors.onSurface,
+                                            fontSize = 18.sp,
+                                            fontFamily = NothingHeaderFont
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = "Generates scrolling dot-matrix frames across the Glyph",
+                                            color = colors.muted,
+                                            fontSize = 12.sp,
+                                            fontFamily = NothingSansFont
+                                        )
+                                        Spacer(Modifier.height(14.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(colors.surfaceElevated)
+                                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                        ) {
+                                            BasicTextField(
+                                                value = textInput,
+                                                onValueChange = { textInput = it.take(24) },
+                                                singleLine = true,
+                                                cursorBrush = SolidColor(colors.red),
+                                                textStyle = TextStyle(
+                                                    color = colors.onSurface,
+                                                    fontSize = 16.sp,
+                                                    fontFamily = NothingDotFont
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        Spacer(Modifier.height(16.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .background(colors.surfaceElevated)
+                                                    .clickable { showScrollTextDialog = false }
+                                                    .padding(vertical = 11.dp)
+                                            ) {
+                                                Text("Cancel", color = colors.onSurface, fontSize = 13.sp, fontFamily = NothingSansFont)
+                                            }
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .background(colors.red)
+                                                    .clickable {
+                                                        val frames = GlyphMatrixMath.generateScrollingTextFrames(
+                                                            text = textInput,
+                                                            width = curEditing.width,
+                                                            height = curEditing.height,
+                                                            maskCircular = curEditing.maskCircular
+                                                        )
+                                                        editingDraft = curEditing.copy(
+                                                            frames = frames,
+                                                            fps = curEditing.fps.coerceAtLeast(8)
+                                                        )
+                                                        selectedFrameIdx = 0
+                                                        isPlaying = true
+                                                        showScrollTextDialog = false
+                                                    }
+                                                    .padding(vertical = 11.dp)
+                                            ) {
+                                                Text("Generate", color = colors.onRed, fontSize = 13.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -797,143 +1115,149 @@ fun GlyphEditorOverlay(
                 ) {
                     when (activeTab) {
                         GlyphHubTab.SETTINGS -> {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    verticalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(144.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(colors.surface)
-                                        .clickable { prefs.setGlyphShowTimer(!settings.glyphShowTimer) }
-                                        .padding(16.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Timer, null, tint = colors.onSurface, modifier = Modifier.size(22.dp))
-                                        Switch(
-                                            checked = settings.glyphShowTimer,
-                                            onCheckedChange = prefs::setGlyphShowTimer,
-                                            colors = SwitchDefaults.colors(checkedThumbColor = colors.onRed, checkedTrackColor = colors.red)
-                                        )
-                                    }
-                                    Column {
-                                        Text("Replace with Timer", color = colors.onSurface, fontSize = 15.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.Medium)
-                                        Text("Show timer on Glyph widget", color = colors.muted, fontSize = 12.sp, fontFamily = NothingSansFont)
-                                    }
-                                }
+                            Text(
+                                text = "TAP ACTION",
+                                color = colors.muted,
+                                fontSize = 11.sp,
+                                fontFamily = NothingDotFont,
+                                letterSpacing = 1.2.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                            )
+                            Spacer(Modifier.height(6.dp))
 
-                                val th = settings.glyphTimerSeconds / 3600
-                                val tm = (settings.glyphTimerSeconds % 3600) / 60
-                                val ts = settings.glyphTimerSeconds % 60
-                                Column(
-                                    verticalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(144.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(colors.surface)
-                                        .clickable { showTimerSubpage = true }
-                                        .padding(16.dp)
-                                ) {
-                                    Icon(Icons.Default.Timer, null, tint = colors.onSurface, modifier = Modifier.size(22.dp))
-                                    Column {
-                                        Text("Glyph timer", color = colors.onSurface, fontSize = 15.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.Medium)
-                                        Text("%02d:%02d:%02d".format(th, tm, ts), color = colors.muted, fontSize = 12.sp, fontFamily = NothingDotFont)
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.height(18.dp))
-                            Text("Widget Tap Action", color = colors.muted, fontSize = 13.sp, fontFamily = NothingSansFont)
-                            Spacer(Modifier.height(10.dp))
+                            data class TapOption(
+                                val key: String,
+                                val title: String,
+                                val subtitle: String,
+                                val icon: androidx.compose.ui.graphics.vector.ImageVector
+                            )
+                            val options = listOf(
+                                TapOption(
+                                    LauncherPrefs.GLYPH_TAP_NONE,
+                                    "None",
+                                    "Do nothing when tapped",
+                                    Icons.Default.Close
+                                ),
+                                TapOption(
+                                    LauncherPrefs.GLYPH_TAP_EDITOR,
+                                    "Open Glyph",
+                                    "Open Glyph Matrix hub",
+                                    Icons.Default.Edit
+                                ),
+                                TapOption(
+                                    LauncherPrefs.GLYPH_TAP_NEXT,
+                                    "Next Toy",
+                                    "Cycle to next saved Glyph",
+                                    Icons.Default.TouchApp
+                                ),
+                                TapOption(
+                                    LauncherPrefs.GLYPH_TAP_TIMER,
+                                    "Set Countdown",
+                                    if (settings.glyphShowTimer) {
+                                        val h = settings.glyphTimerSeconds / 3600
+                                        val m = (settings.glyphTimerSeconds % 3600) / 60
+                                        val s = settings.glyphTimerSeconds % 60
+                                        "Active · %02d:%02d:%02d".format(h, m, s)
+                                    } else {
+                                        "Open custom countdown timer UI"
+                                    },
+                                    Icons.Default.Timer
+                                ),
+                                TapOption(
+                                    LauncherPrefs.GLYPH_TAP_PLAY_PAUSE,
+                                    "Play / Pause",
+                                    "Pause or resume animated Glyph",
+                                    Icons.Default.PlayArrow
+                                ),
+                                TapOption(
+                                    LauncherPrefs.GLYPH_TAP_APP,
+                                    "Open App",
+                                    allApps.firstOrNull { it.packageName == settings.glyphTapAppPackage }?.label
+                                        ?: "Choose an app to launch",
+                                    Icons.Default.TouchApp
+                                )
+                            )
 
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(24.dp))
                                     .background(colors.surface)
-                                    .padding(16.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.TouchApp, null, tint = colors.onSurface, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("When tapping Glyph widget", color = colors.onSurface, fontSize = 15.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.Medium)
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
-                                ) {
-                                    listOf(
-                                        LauncherPrefs.GLYPH_TAP_EDITOR to "Open Glyph",
-                                        LauncherPrefs.GLYPH_TAP_NEXT to "Next Toy",
-                                        LauncherPrefs.GLYPH_TAP_PLAY_PAUSE to "Play / Pause",
-                                        LauncherPrefs.GLYPH_TAP_TIMER to "Toggle Timer",
-                                        LauncherPrefs.GLYPH_TAP_ALARM to "Open Alarm",
-                                        LauncherPrefs.GLYPH_TAP_APP to "Open App"
-                                    ).forEach { (actionKey, label) ->
-                                        val selected = settings.glyphTapAction == actionKey
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(if (selected) colors.onSurface else colors.surfaceElevated)
-                                                .clickable {
-                                                    prefs.setGlyphTapAction(actionKey)
-                                                    if (actionKey == LauncherPrefs.GLYPH_TAP_APP && settings.glyphTapAppPackage.isBlank()) {
-                                                        showAppPicker = true
-                                                    }
+                                options.forEachIndexed { idx, opt ->
+                                    val selected = settings.glyphTapAction == opt.key
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                prefs.setGlyphTapAction(opt.key)
+                                                if (opt.key == LauncherPrefs.GLYPH_TAP_APP) {
+                                                    showAppPicker = true
                                                 }
-                                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(if (selected) colors.red.copy(alpha = 0.16f) else colors.surfaceElevated)
                                         ) {
+                                            Icon(
+                                                imageVector = opt.icon,
+                                                contentDescription = null,
+                                                tint = if (selected) colors.red else colors.onSurface,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = label,
-                                                color = if (selected) colors.background else colors.onSurface,
-                                                fontSize = 12.sp,
+                                                text = opt.title,
+                                                color = colors.onSurface,
+                                                fontSize = 15.sp,
                                                 fontFamily = NothingSansFont,
                                                 fontWeight = FontWeight.Medium
                                             )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = opt.subtitle,
+                                                color = colors.muted,
+                                                fontSize = 12.sp,
+                                                fontFamily = NothingSansFont,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(if (selected) colors.red else colors.surfaceElevated)
+                                        ) {
+                                            if (selected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = colors.onRed,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                                if (settings.glyphTapAction == LauncherPrefs.GLYPH_TAP_APP) {
-                                    Spacer(Modifier.height(12.dp))
-                                    val chosenLabel = allApps.firstOrNull { it.packageName == settings.glyphTapAppPackage }?.label
-                                        ?: "Select app"
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(colors.surfaceElevated)
-                                            .clickable { showAppPicker = true }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                                    ) {
-                                        Text(chosenLabel, color = colors.onSurface, fontSize = 13.sp, fontFamily = NothingSansFont)
-                                        Text("Change", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
+                                    if (idx < options.lastIndex) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                                .height(1.dp)
+                                                .background(colors.hairline)
+                                        )
                                     }
                                 }
-                            }
-
-                            Spacer(Modifier.height(18.dp))
-                            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(horizontal = 4.dp)) {
-                                Icon(Icons.Default.Info, null, tint = colors.muted, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = "Hold any Glyph widget on your home screen to pick a specific saved Glyph or animation for that widget.",
-                                    color = colors.muted,
-                                    fontSize = 12.sp,
-                                    fontFamily = NothingSansFont
-                                )
                             }
                         }
 
@@ -1276,5 +1600,124 @@ private fun GlyphTimerPhoneBackPreview(progress: Float) {
         drawCircle(color = Color(0xFF151515), radius = w * 0.06f, center = Offset(w * 0.45f, h * 0.28f))
         drawCircle(color = Color(0xFF232323), radius = w * 0.10f, center = Offset(w * 0.25f, h * 0.56f))
         drawCircle(color = Color(0xFF232323), radius = w * 0.10f, center = Offset(w * 0.50f, h * 0.56f))
+    }
+}
+
+@Composable
+fun GlyphCountdownDialog(
+    settings: LauncherSettings,
+    prefs: LauncherPrefs,
+    onDismiss: () -> Unit
+) {
+    val colors = NothingTheme.colors
+    var totalSec by remember(settings.glyphTimerSeconds) {
+        mutableIntStateOf(settings.glyphTimerSeconds.coerceAtLeast(1))
+    }
+    val hours = totalSec / 3600
+    val mins = (totalSec % 3600) / 60
+    val secs = totalSec % 60
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = colors.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, colors.hairline, RoundedCornerShape(26.dp))
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    text = "Glyph Countdown",
+                    color = colors.onSurface,
+                    fontSize = 18.sp,
+                    fontFamily = NothingHeaderFont
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Set custom time for the Glyph widget",
+                    color = colors.muted,
+                    fontSize = 12.sp,
+                    fontFamily = NothingSansFont
+                )
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    TimerUnitStepper(
+                        label = "HR",
+                        value = hours,
+                        onInc = { totalSec = (((hours + 1) % 24) * 3600 + mins * 60 + secs).coerceAtLeast(1) },
+                        onDec = { totalSec = (((hours + 23) % 24) * 3600 + mins * 60 + secs).coerceAtLeast(1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TimerUnitStepper(
+                        label = "MIN",
+                        value = mins,
+                        onInc = { totalSec = (hours * 3600 + ((mins + 1) % 60) * 60 + secs).coerceAtLeast(1) },
+                        onDec = { totalSec = (hours * 3600 + ((mins + 59) % 60) * 60 + secs).coerceAtLeast(1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TimerUnitStepper(
+                        label = "SEC",
+                        value = secs,
+                        onInc = { totalSec = (hours * 3600 + mins * 60 + ((secs + 5) % 60)).coerceAtLeast(1) },
+                        onDec = { totalSec = (hours * 3600 + mins * 60 + ((secs + 55) % 60)).coerceAtLeast(1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (settings.glyphShowTimer) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(colors.surfaceElevated)
+                                .clickable {
+                                    prefs.setGlyphShowTimer(false)
+                                    onDismiss()
+                                }
+                                .padding(vertical = 11.dp)
+                        ) {
+                            Text(
+                                text = "Turn Off",
+                                color = colors.onSurface,
+                                fontSize = 13.sp,
+                                fontFamily = NothingSansFont,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(colors.red)
+                            .clickable {
+                                prefs.setGlyphTimerSeconds(totalSec)
+                                prefs.setGlyphShowTimer(true)
+                                onDismiss()
+                            }
+                            .padding(vertical = 11.dp)
+                    ) {
+                        Text(
+                            text = "Start on Widget",
+                            color = colors.onRed,
+                            fontSize = 13.sp,
+                            fontFamily = NothingSansFont,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
     }
 }

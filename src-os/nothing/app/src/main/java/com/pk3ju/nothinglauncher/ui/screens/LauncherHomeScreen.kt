@@ -3,9 +3,13 @@ package com.pk3ju.nothinglauncher.ui.screens
 import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -49,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.Check
@@ -154,6 +159,9 @@ fun LauncherHomeScreen(
     var isWallpaperQuickSheetOpen by remember { mutableStateOf(false) }
     var isNoteEditorOpen by remember { mutableStateOf(false) }
     var isGlyphEditorOpen by remember { mutableStateOf(false) }
+    var isGlyphTimerDialogOpen by remember { mutableStateOf(false) }
+    var isCommunityOpen by remember { mutableStateOf(false) }
+    var isPlaygroundOpen by remember { mutableStateOf(false) }
     var pendingDeletePage by remember { mutableStateOf<Int?>(null) }
     var expandedFolderId by remember { mutableStateOf<String?>(null) }
     var dockReplaceSlot by remember { mutableStateOf<Int?>(null) }
@@ -227,6 +235,7 @@ fun LauncherHomeScreen(
     }
 
     fun launchAppOrBuiltIn(packageName: String) {
+        prefs.incrementAppUsage(packageName)
         when (packageName) {
             AppRepository.NOTHING_SETTINGS_PACKAGE -> {
                 isEditMode = false
@@ -247,6 +256,16 @@ fun LauncherHomeScreen(
                 isEditMode = false
                 selectedItemId = null
                 isGlyphEditorOpen = true
+            }
+            AppRepository.NOTHING_COMMUNITY_PACKAGE -> {
+                isEditMode = false
+                selectedItemId = null
+                isCommunityOpen = true
+            }
+            AppRepository.NOTHING_PLAYGROUND_PACKAGE -> {
+                isEditMode = false
+                selectedItemId = null
+                isPlaygroundOpen = true
             }
             else -> SafeIntents.launchApp(context, packageName)
         }
@@ -365,6 +384,9 @@ fun LauncherHomeScreen(
                 isWallpaperQuickSheetOpen ||
                 isNoteEditorOpen ||
                 isGlyphEditorOpen ||
+                isGlyphTimerDialogOpen ||
+                isCommunityOpen ||
+                isPlaygroundOpen ||
                 isSettingsOpen ||
                 isWeatherOpen ||
                 isEssentialOpen ||
@@ -378,7 +400,10 @@ fun LauncherHomeScreen(
                 pendingDeletePage != null -> pendingDeletePage = null
                 expandedFolderId != null -> expandedFolderId = null
                 isNoteEditorOpen -> isNoteEditorOpen = false
+                isGlyphTimerDialogOpen -> isGlyphTimerDialogOpen = false
                 isGlyphEditorOpen -> isGlyphEditorOpen = false
+                isCommunityOpen -> isCommunityOpen = false
+                isPlaygroundOpen -> isPlaygroundOpen = false
                 isWallpaperQuickSheetOpen -> isWallpaperQuickSheetOpen = false
                 isWidgetPickerOpen -> isWidgetPickerOpen = false
                 isWeatherOpen -> isWeatherOpen = false
@@ -717,6 +742,7 @@ fun LauncherHomeScreen(
                         onOpenGlyphEditor = { isGlyphEditorOpen = true },
                         onGlyphWidgetTap = { widgetId, curDesign ->
                             when (settings.glyphTapAction) {
+                                LauncherPrefs.GLYPH_TAP_NONE -> Unit
                                 LauncherPrefs.GLYPH_TAP_NEXT -> {
                                     val list = settings.glyphDesigns
                                     if (list.isNotEmpty()) {
@@ -725,8 +751,7 @@ fun LauncherHomeScreen(
                                         prefs.setWidgetGlyph(widgetId, next.id)
                                     }
                                 }
-                                LauncherPrefs.GLYPH_TAP_TIMER -> prefs.setGlyphShowTimer(!settings.glyphShowTimer)
-                                LauncherPrefs.GLYPH_TAP_ALARM -> SafeIntents.openClock(context)
+                                LauncherPrefs.GLYPH_TAP_TIMER -> isGlyphTimerDialogOpen = true
                                 LauncherPrefs.GLYPH_TAP_APP -> {
                                     if (settings.glyphTapAppPackage.isNotBlank()) {
                                         launchAppOrBuiltIn(settings.glyphTapAppPackage)
@@ -743,43 +768,47 @@ fun LauncherHomeScreen(
             }
 
             // Page Indicator Dots (long-pressing this strip toggles zoomed-out Edit Frame even on full pages!)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onLongPress = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                selectedItemId = null
-                                isEditMode = !isEditMode
-                            }
-                        )
-                    }
-                    .padding(vertical = 8.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            if (settings.showPageIndicator || isEditMode) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onLongPress = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    selectedItemId = null
+                                    isEditMode = !isEditMode
+                                }
+                            )
+                        }
+                        .padding(vertical = 8.dp)
                 ) {
-                    repeat(settings.pageCount) { idx ->
-                        val isCurrent = idx == pagerState.currentPage
-                        val isMain = idx == settings.mainPage
-                        Box(
-                            modifier = Modifier
-                                .size(if (isCurrent) 8.dp else 5.5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        isCurrent && isMain -> colors.red
-                                        isCurrent -> colors.onSurface
-                                        isMain -> colors.red.copy(alpha = 0.5f)
-                                        else -> colors.onSurface.copy(alpha = 0.30f)
-                                    }
-                                )
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(settings.pageCount) { idx ->
+                            val isCurrent = idx == pagerState.currentPage
+                            val isMain = idx == settings.mainPage
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isCurrent) 8.dp else 5.5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            isCurrent && isMain -> colors.red
+                                            isCurrent -> colors.onSurface
+                                            isMain -> colors.red.copy(alpha = 0.5f)
+                                            else -> colors.onSurface.copy(alpha = 0.30f)
+                                        }
+                                    )
+                            )
+                        }
                     }
                 }
+            } else {
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             // Bottom Area: Home Edit Mode Action Pills OR Transparent Nothing OS Dock + System Google Widget
@@ -901,6 +930,7 @@ fun LauncherHomeScreen(
                 settings = settings,
                 pickModeLabel = if (dockReplaceSlot != null) "Select dock app" else null,
                 onToggleViewMode = prefs::setDrawerGridMode,
+                onToggleSortMode = prefs::setDrawerSortMode,
                 onLaunchPackage = ::launchAppOrBuiltIn,
                 onAddToHome = { pkg -> prefs.addAppToPage(pkg, pagerState.currentPage) },
                 onPickApp = { pkg ->
@@ -1001,6 +1031,7 @@ fun LauncherHomeScreen(
                 onOpenLauncherSettings = { isSettingsOpen = true },
                 onOpenWeather = { isWeatherOpen = true },
                 onOpenEssential = { isEssentialOpen = true },
+                onOpenGlyph = { isGlyphEditorOpen = true },
                 onEditQuickNote = { isNoteEditorOpen = true },
                 onDragDelta = { delta ->
                     scope.launch {
@@ -1135,6 +1166,30 @@ fun LauncherHomeScreen(
                 prefs = prefs,
                 allApps = allApps,
                 onClose = { isGlyphEditorOpen = false }
+            )
+        }
+
+        if (isGlyphTimerDialogOpen) {
+            GlyphCountdownDialog(
+                settings = settings,
+                prefs = prefs,
+                onDismiss = { isGlyphTimerDialogOpen = false }
+            )
+        }
+
+        if (isCommunityOpen) {
+            InLauncherWebAppOverlay(
+                title = "Community",
+                url = "https://nothing.community",
+                onClose = { isCommunityOpen = false }
+            )
+        }
+
+        if (isPlaygroundOpen) {
+            InLauncherWebAppOverlay(
+                title = "Playground",
+                url = "https://playground.nothing.tech",
+                onClose = { isPlaygroundOpen = false }
             )
         }
 
@@ -1460,5 +1515,104 @@ private fun decodeSampledWallpaper(path: String?): Bitmap? {
         BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
     } catch (_: Exception) {
         null
+    }
+}
+
+@Composable
+private fun InLauncherWebAppOverlay(
+    title: String,
+    url: String,
+    onClose: () -> Unit
+) {
+    val colors = NothingTheme.colors
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    val handleBack: () -> Unit = {
+        val wv = webViewRef
+        if (wv != null && wv.canGoBack()) {
+            wv.goBack()
+        } else {
+            onClose()
+        }
+    }
+
+    BackHandler(onBack = handleBack)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .systemBarsPadding()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .background(colors.background)
+                .padding(horizontal = 12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = handleBack)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = title,
+                    color = colors.onSurface,
+                    fontSize = 14.sp,
+                    fontFamily = NothingDotFont
+                )
+            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(colors.surface)
+                    .clickable(onClick = onClose)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        HorizontalDivider(thickness = 0.75.dp, color = colors.hairline)
+
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    this.settings.javaScriptEnabled = true
+                    this.settings.domStorageEnabled = true
+                    this.settings.loadWithOverviewMode = true
+                    this.settings.useWideViewPort = true
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): Boolean = false
+                    }
+                    loadUrl(url)
+                    webViewRef = this
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        )
     }
 }

@@ -168,6 +168,39 @@ object GlyphMatrixMath {
         return GlyphFrame(pixels)
     }
 
+    fun convertEmojiToGlyph(
+        emoji: String,
+        width: Int,
+        height: Int,
+        maskCircular: Boolean,
+        contrast: Float = 1.45f,
+        invert: Boolean = false
+    ): GlyphFrame {
+        val text = emoji.trim()
+        if (text.isEmpty()) return GlyphFrame(List(width * height) { 0 })
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = size * 0.72f
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        val fm = paint.fontMetrics
+        val centerY = size / 2f - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(text, size / 2f, centerY, paint)
+        val frame = convertBitmapToGlyph(
+            bitmap = bmp,
+            width = width,
+            height = height,
+            maskCircular = maskCircular,
+            contrast = contrast,
+            invert = invert
+        )
+        bmp.recycle()
+        return frame
+    }
+
     // 3x5 compact dot-matrix font for 17x17 & 25x25 live TIME_BASED and BATTERY_BASED rendering
     private val FONT_3X5: Map<Char, IntArray> = mapOf(
         '0' to intArrayOf(1,1,1, 1,0,1, 1,0,1, 1,0,1, 1,1,1),
@@ -181,7 +214,40 @@ object GlyphMatrixMath {
         '8' to intArrayOf(1,1,1, 1,0,1, 1,1,1, 1,0,1, 1,1,1),
         '9' to intArrayOf(1,1,1, 1,0,1, 1,1,1, 0,0,1, 1,1,1),
         '%' to intArrayOf(1,0,1, 0,0,1, 0,1,0, 1,0,0, 1,0,1),
-        ':' to intArrayOf(0,0,0, 0,1,0, 0,0,0, 0,1,0, 0,0,0)
+        ':' to intArrayOf(0,0,0, 0,1,0, 0,0,0, 0,1,0, 0,0,0),
+        ' ' to intArrayOf(0,0,0, 0,0,0, 0,0,0, 0,0,0, 0,0,0),
+        '-' to intArrayOf(0,0,0, 0,0,0, 1,1,1, 0,0,0, 0,0,0),
+        '.' to intArrayOf(0,0,0, 0,0,0, 0,0,0, 0,0,0, 0,1,0),
+        '!' to intArrayOf(0,1,0, 0,1,0, 0,1,0, 0,0,0, 0,1,0),
+        '?' to intArrayOf(1,1,1, 0,0,1, 0,1,0, 0,0,0, 0,1,0),
+        '+' to intArrayOf(0,0,0, 0,1,0, 1,1,1, 0,1,0, 0,0,0),
+        '/' to intArrayOf(0,0,1, 0,0,1, 0,1,0, 1,0,0, 1,0,0),
+        'A' to intArrayOf(0,1,0, 1,0,1, 1,1,1, 1,0,1, 1,0,1),
+        'B' to intArrayOf(1,1,0, 1,0,1, 1,1,0, 1,0,1, 1,1,0),
+        'C' to intArrayOf(0,1,1, 1,0,0, 1,0,0, 1,0,0, 0,1,1),
+        'D' to intArrayOf(1,1,0, 1,0,1, 1,0,1, 1,0,1, 1,1,0),
+        'E' to intArrayOf(1,1,1, 1,0,0, 1,1,0, 1,0,0, 1,1,1),
+        'F' to intArrayOf(1,1,1, 1,0,0, 1,1,0, 1,0,0, 1,0,0),
+        'G' to intArrayOf(0,1,1, 1,0,0, 1,0,1, 1,0,1, 0,1,1),
+        'H' to intArrayOf(1,0,1, 1,0,1, 1,1,1, 1,0,1, 1,0,1),
+        'I' to intArrayOf(1,1,1, 0,1,0, 0,1,0, 0,1,0, 1,1,1),
+        'J' to intArrayOf(0,0,1, 0,0,1, 0,0,1, 1,0,1, 0,1,0),
+        'K' to intArrayOf(1,0,1, 1,0,1, 1,1,0, 1,0,1, 1,0,1),
+        'L' to intArrayOf(1,0,0, 1,0,0, 1,0,0, 1,0,0, 1,1,1),
+        'M' to intArrayOf(1,0,1, 1,1,1, 1,1,1, 1,0,1, 1,0,1),
+        'N' to intArrayOf(1,0,1, 1,1,1, 1,1,1, 1,0,1, 1,0,1),
+        'O' to intArrayOf(0,1,0, 1,0,1, 1,0,1, 1,0,1, 0,1,0),
+        'P' to intArrayOf(1,1,0, 1,0,1, 1,1,0, 1,0,0, 1,0,0),
+        'Q' to intArrayOf(0,1,0, 1,0,1, 1,0,1, 1,1,1, 0,1,1),
+        'R' to intArrayOf(1,1,0, 1,0,1, 1,1,0, 1,0,1, 1,0,1),
+        'S' to intArrayOf(0,1,1, 1,0,0, 0,1,0, 0,0,1, 1,1,0),
+        'T' to intArrayOf(1,1,1, 0,1,0, 0,1,0, 0,1,0, 0,1,0),
+        'U' to intArrayOf(1,0,1, 1,0,1, 1,0,1, 1,0,1, 1,1,1),
+        'V' to intArrayOf(1,0,1, 1,0,1, 1,0,1, 0,1,0, 0,1,0),
+        'W' to intArrayOf(1,0,1, 1,0,1, 1,1,1, 1,1,1, 1,0,1),
+        'X' to intArrayOf(1,0,1, 1,0,1, 0,1,0, 1,0,1, 1,0,1),
+        'Y' to intArrayOf(1,0,1, 1,0,1, 0,1,0, 0,1,0, 0,1,0),
+        'Z' to intArrayOf(1,1,1, 0,0,1, 0,1,0, 1,0,0, 1,1,1)
     )
 
     private fun drawChar3x5(
@@ -207,6 +273,38 @@ object GlyphMatrixMath {
         }
     }
 
+    fun generateScrollingTextFrames(
+        text: String,
+        width: Int,
+        height: Int,
+        maskCircular: Boolean
+    ): List<GlyphFrame> {
+        val clean = text.trim().uppercase().ifEmpty { "NOTHING" }
+        val textWidth = clean.length * 4 - 1
+        val totalShift = width + textWidth + 2
+        val startY = ((height - 5) / 2).coerceAtLeast(0)
+        val frames = mutableListOf<GlyphFrame>()
+
+        for (step in 0 until totalShift) {
+            val out = MutableList(width * height) { 0 }
+            val baseX = width - step
+            clean.forEachIndexed { idx, ch ->
+                drawChar3x5(out, width, height, ch, baseX + idx * 4, startY, 255)
+            }
+            if (maskCircular) {
+                for (y in 0 until height) {
+                    for (x in 0 until width) {
+                        if (!isInsideMask(x, y, width, height, true)) {
+                            out[y * width + x] = 0
+                        }
+                    }
+                }
+            }
+            frames.add(GlyphFrame(out))
+        }
+        return frames
+    }
+
     fun renderTimeFrame(width: Int, height: Int, accentRed: Boolean, timeMillis: Long): GlyphFrame {
         val cal = Calendar.getInstance().apply { timeInMillis = timeMillis }
         val hh = "%02d".format(cal.get(Calendar.HOUR_OF_DAY))
@@ -230,6 +328,52 @@ object GlyphMatrixMath {
         if (secEven && cx in 0 until width && (topY - 2) >= 0) {
             out[(topY - 2) * width + cx] = 255
         }
+        return GlyphFrame(out)
+    }
+
+    fun renderTimerFrame(
+        width: Int,
+        height: Int,
+        remainingSec: Int,
+        totalSec: Int
+    ): GlyphFrame {
+        val out = MutableList(width * height) { 0 }
+        val rem = remainingSec.coerceAtLeast(0)
+        val total = totalSec.coerceAtLeast(1)
+        val pct = ((rem.toFloat() / total.toFloat()) * 100f).coerceIn(0f, 100f)
+
+        val cx = (width - 1) / 2f
+        val cy = (height - 1) / 2f
+        val outerR = minOf(cx, cy) - 0.2f
+        val innerR = outerR - 1.35f
+
+        val fillDeg = (pct / 100.0) * 360.0
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val dist = hypot(x - cx, y - cy)
+                if (dist in innerR..outerR) {
+                    var angle = Math.toDegrees(kotlin.math.atan2((y - cy).toDouble(), (x - cx).toDouble())) + 90.0
+                    if (angle < 0) angle += 360.0
+                    out[y * width + x] = if (angle <= fillDeg && rem > 0) 255 else 50
+                }
+            }
+        }
+
+        // Show HH / MM when >= 1 hour, otherwise MM / SS inside the ring
+        val topVal = if (rem >= 3600) rem / 3600 else rem / 60
+        val botVal = if (rem >= 3600) (rem % 3600) / 60 else rem % 60
+        val topStr = "%02d".format(topVal.coerceIn(0, 99))
+        val botStr = "%02d".format(botVal.coerceIn(0, 99))
+
+        val topY = ((height - 11) / 2).coerceAtLeast(2)
+        val botY = (topY + 6).coerceAtMost(height - 5)
+        val leftX = ((width - 7) / 2).coerceAtLeast(2)
+
+        drawChar3x5(out, width, height, topStr[0], leftX, topY, 255)
+        drawChar3x5(out, width, height, topStr[1], leftX + 4, topY, 255)
+        drawChar3x5(out, width, height, botStr[0], leftX, botY, 210)
+        drawChar3x5(out, width, height, botStr[1], leftX + 4, botY, 210)
+
         return GlyphFrame(out)
     }
 

@@ -194,12 +194,32 @@ object EssentialSpaceRepository {
     private suspend fun runLocalOcr(context: Context, uri: Uri): String {
         return try {
             val bmp = decodeScaledBitmap(context, uri, 1280) ?: return ""
+            val h = bmp.height.toFloat().coerceAtLeast(1f)
+            val topCutoff = h * 0.055f
+            val bottomCutoff = h * 0.935f
             val image = InputImage.fromBitmap(bmp, 0)
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             suspendCancellableCoroutine { cont ->
                 recognizer.process(image)
                     .addOnSuccessListener { visionText ->
-                        if (cont.isActive) cont.resume(visionText.text.orEmpty().trim())
+                        val filteredLines = mutableListOf<String>()
+                        for (block in visionText.textBlocks) {
+                            for (line in block.lines) {
+                                val box = line.boundingBox
+                                if (box != null) {
+                                    // Ignore Android status bar (top) and taskbar / nav bar (bottom)
+                                    if (box.bottom <= topCutoff || box.top >= bottomCutoff) continue
+                                }
+                                val txt = line.text.trim()
+                                if (txt.isNotEmpty()) filteredLines.add(txt)
+                            }
+                        }
+                        val out = if (filteredLines.isNotEmpty()) {
+                            filteredLines.joinToString("\n")
+                        } else {
+                            visionText.text.orEmpty().trim()
+                        }
+                        if (cont.isActive) cont.resume(out)
                     }
                     .addOnFailureListener {
                         if (cont.isActive) cont.resume("")
@@ -225,9 +245,9 @@ object EssentialSpaceRepository {
     }
 
     /**
-     * Improved 100% Local AI / NLP Classifier:
-     * - Strips Android status-bar / UI noise (battery %, signal, standalone clock times, nav buttons).
-     * - Extracts date ranges ("14 - 25 Jan"), times ("19:00 13 June"), venues/locations, and URLs.
+     * 100% Local AI / NLP Classifier:
+     * - Strips Android status-bar / taskbar / numeric garbage lines.
+     * - Only classifies as EVENT when strong calendar/event signals exist (never from URLs or random numbers).
      * - Classifies into EVENT, TASK, or CAPTURE with clean, readable titles & summaries.
      */
     private fun classifyExtractedText(
@@ -235,65 +255,75 @@ object EssentialSpaceRepository {
         imageUri: String?,
         forceKind: EssentialItemKind? = null
     ): EssentialEntry {
-        val statusNoiseRegex = Regex("""^(?:\d{1,2}:\d{2}(?:\s?[AP]M)?|\d{1,3}%|5G|4G|LTE|Wi-Fi|VOLTE|AM|PM|Back|Close|Done|Cancel|Skip|OK)$""", RegexOption.IGNORE_CASE)
+        val statusNoiseRegex = Regex(
+            """^(?:\d{1,2}:\d{2}(?:\s?[AP]M)?|\d{1,3}%|5G|4G|3G|LTE|Wi-?Fi|VOLTE|AM|PM|Back|Close|Done|Cancel|Skip|OK|Home|Search|Share|Edit|Delete|Copy|More|Menu|Settings)$""",
+            RegexOption.IGNORE_CASE
+        )
+        val pureNumericOrSymbolRegex = Regex("""^[\d\s.,:/+\-_%$€£#*()\[\]]+$""")
+
         val lines = rawText.lines()
             .map { it.trim() }
-            .filter { it.length >= 3 && !statusNoiseRegex.matches(it) }
+            .filter { line ->
+                line.length >= 3 &&
+                    !statusNoiseRegex.matches(line) &&
+                    !pureNumericOrSymbolRegex.matches(line) &&
+                    line.count { it.isLetter() } >= 2
+            }
 
-        val cleanedText = if (lines.isNotEmpty()) lines.joinToString("\n") else rawText
+        val cleanedText = lines.joinToString("\n")
         val lower = cleanedText.lowercase()
 
-        val dateRegex = Regex(
-            """(\b\d{1,2}\s?[-–]\s?\d{1,2}\s?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\b\d{1,2}:\d{2}\s+\d{1,2}\s?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\b\d{1,2}\s?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s?\d{2,4})?\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s?\d{1,2}(?:,\s?\d{4})?\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b|\b\d{1,2}:\d{2}\s?(?:AM|PM|am|pm)?\b|\b(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)""",
+        val calendarDateRegex = Regex(
+            """(\b\d{1,2}\s?[-–]\s?\d{1,2}\s?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\b\d{1,2}:\d{2}\s+\d{1,2}\s?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\b\d{1,2}\s?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s?\d{2,4})?\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s?\d{1,2}(?:,\s?\d{4})?\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b)""",
             RegexOption.IGNORE_CASE
         )
         val urlRegex = Regex("""\b(?:https?://)?(?:www\.)?[a-z0-9-]+\.(?:com|org|net|io|tech|sk|eu|uk|co\.uk|org\.uk|app|dev)(?:/[^\s]*)?""", RegexOption.IGNORE_CASE)
-        val locRegex = Regex("""(?:at|@|venue|location|cinema|gallery|hall|street|st\.|ave|theatre|theater|center|centre|park|cafe|café|hotel|station|airport|abuelo)\s*[:\-]?\s*([A-Za-z0-9 .,'-]{3,36})""", RegexOption.IGNORE_CASE)
+        val locRegex = Regex("""\b(?:venue|location|cinema|gallery|hall|theatre|theater|museum|stadium|airport|station)\s*[:\-]\s*([A-Za-z0-9 .,'-]{3,36})""", RegexOption.IGNORE_CASE)
         val venueLine = lines.firstOrNull { l ->
             val ll = l.lowercase()
-            l.length in 4..42 && (
+            l.length in 5..42 && (
                 "cinema" in ll || "gallery" in ll || "theatre" in ll || "theater" in ll ||
-                    "hall" in ll || "gardens" in ll || "park" in ll || "street" in ll ||
-                    "airport" in ll || "station" in ll || "museum" in ll || "stadium" in ll
+                    "concert hall" in ll || "airport" in ll || "train station" in ll ||
+                    "museum" in ll || "stadium" in ll
                 )
         }
 
-        val dateMatches = dateRegex.findAll(cleanedText).map { it.value.trim() }.distinct().take(2).toList()
+        val dateMatches = calendarDateRegex.findAll(cleanedText).map { it.value.trim() }.distinct().take(2).toList()
         val dateLabel = dateMatches.joinToString(" • ").ifBlank { null }
         val urlLabel = urlRegex.find(cleanedText)?.value?.removePrefix("https://")?.removePrefix("http://")?.trimEnd('/', '.', ',')?.take(36)
         val locLabel = (locRegex.find(cleanedText)?.groupValues?.getOrNull(1)?.trim() ?: venueLine)?.take(36)
 
         val eventKeywords = listOf(
             "ticket", "cinema", "concert", "meeting", "event", "exhibition", "flight", "boarding",
-            "booking", "reservation", "conference", "festival", "show", "party", "appointment",
-            "calendar", "gallery", "live", "tour", "stage", "doors", "gate", "seat"
+            "booking", "reservation", "conference", "festival", "appointment", "calendar",
+            "tour", "doors open", "gate", "seat"
         )
         val taskKeywords = listOf(
-            "todo", "to-do", "task", "remind", "buy", "pick up", "prepare", "send", "call",
-            "finish", "submit", "deadline", "pay", "check", "order", "list", "watch", "listen",
-            "leave for", "reply", "bring", "book", "renew", "visit"
+            "todo", "to-do", "task", "remind", "buy", "pick up", "prepare", "submit",
+            "deadline", "pay", "order", "renew", "reply"
         )
 
-        val eventScore = eventKeywords.count { it in lower } +
+        val eventKeywordHits = eventKeywords.count { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(lower) }
+        val taskKeywordHits = taskKeywords.count { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(lower) }
+
+        val eventScore = eventKeywordHits +
             (if (dateLabel != null) 1 else 0) +
-            (if (locLabel != null) 1 else 0) +
-            (if (urlLabel != null) 1 else 0)
-        val taskScore = taskKeywords.count { it in lower } +
-            (if (dateLabel != null && cleanedText.length < 160) 1 else 0)
+            (if (locLabel != null) 1 else 0)
 
         val kind = forceKind ?: when {
-            eventScore >= 2 && eventScore >= taskScore -> EssentialItemKind.EVENT
-            taskScore >= 1 -> EssentialItemKind.TASK
+            (eventKeywordHits >= 1 && eventScore >= 2) || (dateLabel != null && locLabel != null) -> EssentialItemKind.EVENT
+            taskKeywordHits >= 1 -> EssentialItemKind.TASK
             else -> EssentialItemKind.CAPTURE
         }
 
         val titleCandidate = lines.firstOrNull { line ->
             line.length in 4..72 &&
+                line.count { it.isLetter() } >= 3 &&
                 !line.startsWith("http", ignoreCase = true) &&
                 line != urlLabel &&
                 line != dateLabel &&
                 line != locLabel
-        } ?: lines.firstOrNull { it.length >= 3 }
+        } ?: lines.firstOrNull { it.length >= 3 && it.count { ch -> ch.isLetter() } >= 3 }
 
         val title = (titleCandidate ?: when (kind) {
             EssentialItemKind.EVENT -> "Detected Event"

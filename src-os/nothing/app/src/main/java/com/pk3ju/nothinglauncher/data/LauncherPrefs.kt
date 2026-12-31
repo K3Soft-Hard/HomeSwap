@@ -30,6 +30,9 @@ data class LauncherSettings(
     val iconScale: Float = 1.0f,
     val widgetTextScale: Float = 1.0f,
     val drawerGridMode: Boolean = true,
+    val drawerSortMode: String = LauncherPrefs.DRAWER_SORT_ALPHA,
+    val appUsageCounts: Map<String, Int> = emptyMap(),
+    val showPageIndicator: Boolean = true,
     val wallpaperPreset: String = LauncherPrefs.WALLPAPER_GLASS,
     val customWallpaperPath: String? = null,
     val wallpaperDimAlpha: Float = 0.25f,
@@ -68,7 +71,8 @@ data class LauncherSettings(
     val glyphTapAppPackage: String = "",
     val glyphShowTimer: Boolean = false,
     val glyphTimerSeconds: Int = 600,
-    val glyphTimerMuteAlarm: Boolean = false
+    val glyphTimerMuteAlarm: Boolean = false,
+    val glyphTimerNonce: Long = 0L
 ) {
     val monochromeIcons: Boolean get() = iconStyleMode != LauncherPrefs.ICON_STYLE_SYSTEM
     val redAccentIcons: Boolean get() = iconStyleMode == LauncherPrefs.ICON_STYLE_NOTHING_RED
@@ -188,7 +192,10 @@ class LauncherPrefs(context: Context) {
                 KEY_GLYPH_TIMER_SEC,
                 prefs.getInt(KEY_GLYPH_TIMER_MIN, 10) * 60
             ).coerceIn(1, 24 * 3600 - 1),
-            glyphTimerMuteAlarm = prefs.getBoolean(KEY_GLYPH_TIMER_MUTE, false)
+            glyphTimerMuteAlarm = prefs.getBoolean(KEY_GLYPH_TIMER_MUTE, false),
+            drawerSortMode = prefs.getString(KEY_DRAWER_SORT, DRAWER_SORT_ALPHA) ?: DRAWER_SORT_ALPHA,
+            appUsageCounts = decodeIntMap(prefs.getString(KEY_APP_USAGE_COUNTS, null)),
+            showPageIndicator = prefs.getBoolean(KEY_SHOW_PAGE_INDICATOR, true)
         )
     }
 
@@ -248,6 +255,9 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_GLYPH_SHOW_TIMER, updated.glyphShowTimer)
             .putInt(KEY_GLYPH_TIMER_SEC, updated.glyphTimerSeconds)
             .putBoolean(KEY_GLYPH_TIMER_MUTE, updated.glyphTimerMuteAlarm)
+            .putString(KEY_DRAWER_SORT, updated.drawerSortMode)
+            .putString(KEY_APP_USAGE_COUNTS, encodeIntMap(updated.appUsageCounts))
+            .putBoolean(KEY_SHOW_PAGE_INDICATOR, updated.showPageIndicator)
             .apply()
     }
 
@@ -258,6 +268,13 @@ class LauncherPrefs(context: Context) {
     }
     fun setCircleIcons(circle: Boolean) = update { it.copy(circleIcons = circle) }
     fun setShowLabels(show: Boolean) = update { it.copy(showLabels = show) }
+    fun setShowPageIndicator(show: Boolean) = update { it.copy(showPageIndicator = show) }
+    fun setDrawerSortMode(mode: String) = update { it.copy(drawerSortMode = mode) }
+    fun incrementAppUsage(packageName: String) = update { state ->
+        val next = state.appUsageCounts.toMutableMap()
+        next[packageName] = (next[packageName] ?: 0) + 1
+        state.copy(appUsageCounts = next)
+    }
     fun setDockSlots(slots: Int) = update { it.copy(dockSlots = slots.coerceIn(4, 6)) }
     fun setDockScale(scale: Float) = update { it.copy(dockScale = scale.coerceIn(0.75f, 1.40f)) }
     fun setShowDockSearchBar(show: Boolean) = update { it.copy(showDockSearchBar = show) }
@@ -299,7 +316,15 @@ class LauncherPrefs(context: Context) {
     fun setQuickSettingsAnywhere(anywhere: Boolean) = update { it.copy(quickSettingsAnywhere = anywhere) }
 
     fun setActiveGlyphDesign(id: String) = update { state ->
-        if (state.glyphDesigns.any { it.id == id }) state.copy(activeGlyphDesignId = id) else state
+        if (state.glyphDesigns.any { it.id == id }) {
+            state.copy(
+                activeGlyphDesignId = id,
+                widgetGlyphMap = emptyMap(),
+                glyphShowTimer = false
+            )
+        } else {
+            state
+        }
     }
 
     fun saveGlyphDesign(design: GlyphDesign, setActive: Boolean = true) = update { state ->
@@ -311,7 +336,9 @@ class LauncherPrefs(context: Context) {
         }
         state.copy(
             glyphDesigns = nextList,
-            activeGlyphDesignId = if (setActive) design.id else state.activeGlyphDesignId
+            activeGlyphDesignId = if (setActive) design.id else state.activeGlyphDesignId,
+            widgetGlyphMap = if (setActive) emptyMap() else state.widgetGlyphMap,
+            glyphShowTimer = if (setActive) false else state.glyphShowTimer
         )
     }
 
@@ -319,7 +346,12 @@ class LauncherPrefs(context: Context) {
         if (state.glyphDesigns.size <= 1) return@update state
         val nextList = state.glyphDesigns.filterNot { it.id == id }
         val nextActive = if (state.activeGlyphDesignId == id) nextList.first().id else state.activeGlyphDesignId
-        state.copy(glyphDesigns = nextList, activeGlyphDesignId = nextActive)
+        val nextMap = state.widgetGlyphMap.filterValues { it != id }
+        state.copy(
+            glyphDesigns = nextList,
+            activeGlyphDesignId = nextActive,
+            widgetGlyphMap = nextMap
+        )
     }
 
     fun setWidgetGlyph(widgetId: String, designId: String) = update { state ->
@@ -330,8 +362,18 @@ class LauncherPrefs(context: Context) {
 
     fun setGlyphTapAction(action: String) = update { it.copy(glyphTapAction = action) }
     fun setGlyphTapAppPackage(pkg: String) = update { it.copy(glyphTapAppPackage = pkg) }
-    fun setGlyphShowTimer(show: Boolean) = update { it.copy(glyphShowTimer = show) }
-    fun setGlyphTimerSeconds(sec: Int) = update { it.copy(glyphTimerSeconds = sec.coerceIn(1, 24 * 3600 - 1)) }
+    fun setGlyphShowTimer(show: Boolean) = update {
+        it.copy(
+            glyphShowTimer = show,
+            glyphTimerNonce = if (show) System.currentTimeMillis() else it.glyphTimerNonce
+        )
+    }
+    fun setGlyphTimerSeconds(sec: Int) = update {
+        it.copy(
+            glyphTimerSeconds = sec.coerceIn(1, 24 * 3600 - 1),
+            glyphTimerNonce = System.currentTimeMillis()
+        )
+    }
     fun setGlyphTimerMuteAlarm(v: Boolean) = update { it.copy(glyphTimerMuteAlarm = v) }
 
     fun resetLauncherSettings() = update { state ->
@@ -912,12 +954,37 @@ class LauncherPrefs(context: Context) {
             }
         }
 
+        private fun encodeIntMap(map: Map<String, Int>): String {
+            val obj = JSONObject()
+            map.forEach { (k, v) -> obj.put(k, v) }
+            return obj.toString()
+        }
+
+        private fun decodeIntMap(raw: String?): Map<String, Int> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return try {
+                val obj = JSONObject(raw)
+                val out = mutableMapOf<String, Int>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    out[k] = obj.optInt(k, 0)
+                }
+                out
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        }
+
+        const val GLYPH_TAP_NONE = "NONE"
         const val GLYPH_TAP_EDITOR = "EDITOR"
         const val GLYPH_TAP_NEXT = "NEXT"
         const val GLYPH_TAP_PLAY_PAUSE = "PLAY_PAUSE"
         const val GLYPH_TAP_TIMER = "TIMER"
-        const val GLYPH_TAP_ALARM = "ALARM"
         const val GLYPH_TAP_APP = "APP"
+
+        const val DRAWER_SORT_ALPHA = "ALPHA"
+        const val DRAWER_SORT_MOST_USED = "MOST_USED"
 
         private const val PREFS_NAME = "nothing_os_launcher_prefs"
         private const val KEY_LIGHT_THEME = "light_theme"
@@ -930,10 +997,13 @@ class LauncherPrefs(context: Context) {
         private const val KEY_DOCK_SLOTS = "dock_slots"
         private const val KEY_DOCK_SCALE = "dock_scale"
         private const val KEY_SHOW_DOCK_SEARCH = "show_dock_search"
+        private const val KEY_SHOW_PAGE_INDICATOR = "show_page_indicator"
         private const val KEY_DOCK_QSB_WIDGET_ID = "dock_qsb_widget_id"
         private const val KEY_ICON_SCALE = "icon_scale"
         private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"
         private const val KEY_DRAWER_GRID = "drawer_grid"
+        private const val KEY_DRAWER_SORT = "drawer_sort"
+        private const val KEY_APP_USAGE_COUNTS = "app_usage_counts"
         private const val KEY_WALLPAPER_PRESET = "wallpaper_preset"
         private const val KEY_WALLPAPER_PATH = "wallpaper_path"
         private const val KEY_WALLPAPER_DIM = "wallpaper_dim"

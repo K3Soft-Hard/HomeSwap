@@ -274,6 +274,54 @@ private fun BuiltInNothingAppGlyph(
                     }
                 }
             }
+
+            AppRepository.NOTHING_COMMUNITY_PACKAGE -> {
+                // Dot-matrix speech/community bubble with red corner dot
+                val r = m * 0.042f
+                val step = m * 0.115f
+                for (row in -2..1) {
+                    for (col in -2..2) {
+                        val isEdge = row == -2 || row == 1 || col == -2 || col == 2
+                        if (isEdge) {
+                            val isRedDot = row == -2 && col == 2 && redAccent
+                            drawCircle(
+                                color = if (isRedDot) accent else primary,
+                                radius = if (isRedDot) r * 1.15f else r,
+                                center = Offset(cx + col * step, cy + row * step)
+                            )
+                        }
+                    }
+                }
+                // Speech tail bottom-left
+                drawCircle(primary, radius = r, center = Offset(cx - step, cy + 2 * step))
+                drawCircle(primary.copy(alpha = 0.65f), radius = r * 0.9f, center = Offset(cx - 1.6f * step, cy + 2.6f * step))
+            }
+
+            AppRepository.NOTHING_PLAYGROUND_PACKAGE -> {
+                // Dot-matrix play triangle with red apex dot
+                val r = m * 0.048f
+                val step = m * 0.115f
+                val pts = listOf(
+                    Offset(cx - 1.4f * step, cy - 2f * step) to false,
+                    Offset(cx - 1.4f * step, cy - 1f * step) to false,
+                    Offset(cx - 1.4f * step, cy) to false,
+                    Offset(cx - 1.4f * step, cy + 1f * step) to false,
+                    Offset(cx - 1.4f * step, cy + 2f * step) to false,
+                    Offset(cx - 0.2f * step, cy - 1.2f * step) to false,
+                    Offset(cx - 0.2f * step, cy) to false,
+                    Offset(cx - 0.2f * step, cy + 1.2f * step) to false,
+                    Offset(cx + 1.0f * step, cy - 0.6f * step) to false,
+                    Offset(cx + 1.0f * step, cy + 0.6f * step) to false,
+                    Offset(cx + 2.1f * step, cy) to true
+                )
+                pts.forEach { (pt, isTip) ->
+                    drawCircle(
+                        color = if (isTip && redAccent) accent else primary,
+                        radius = if (isTip) r * 1.15f else r,
+                        center = pt
+                    )
+                }
+            }
         }
     }
 }

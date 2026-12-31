@@ -1,19 +1,25 @@
 package com.pk3ju.nothinglauncher.ui.screens
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -73,6 +79,7 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ClosedCaption
@@ -120,6 +127,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -179,6 +187,7 @@ enum class QuickSettingTile(
     val defaultRowSpan: Int = 1
 ) {
     VOLUME_SLIDER("VOLUME_SLIDER", "Volume", "Media slider", Icons.AutoMirrored.Filled.VolumeUp, 4, 1),
+    BRIGHTNESS_SLIDER("BRIGHTNESS_SLIDER", "Brightness", "Screen slider", Icons.Default.Brightness6, 4, 1),
     WIFI("WIFI", "Wi-Fi", "Network", Icons.Default.Wifi, 2, 1),
     BLUETOOTH("BLUETOOTH", "Bluetooth", "Devices", Icons.Default.Bluetooth, 2, 2),
     MOBILE_DATA("MOBILE_DATA", "Mobile Data", "Cellular", Icons.Default.SignalCellularAlt, 2, 1),
@@ -190,6 +199,7 @@ enum class QuickSettingTile(
     // Functional Nothing OS tiles
     QUICK_NOTE("QUICK_NOTE", "Quick Note", "Tap to edit", Icons.Default.EditNote, 2, 1),
     ESSENTIAL_SPACE("ESSENTIAL_SPACE", "Essential Space", "Open Space", Icons.Default.AutoAwesome, 2, 1),
+    GLYPH_MATRIX("GLYPH_MATRIX", "Glyph Matrix", "Open Glyph", Icons.Default.Grain),
     SCREENSHOT_SPACE("SCREENSHOT_SPACE", "Capture Space", "Scan shots", Icons.Default.ImageSearch),
     WEATHER_APP("WEATHER_APP", "Weather", "Forecast", Icons.Default.Cloud),
     DICE("DICE", "Dice", "Roll 1–6", Icons.Default.Casino),
@@ -260,6 +270,7 @@ fun QuickSettingsOverlay(
     onOpenLauncherSettings: () -> Unit,
     onOpenWeather: () -> Unit,
     onOpenEssential: () -> Unit,
+    onOpenGlyph: () -> Unit,
     onEditQuickNote: () -> Unit,
     onDragDelta: (Float) -> Unit,
     onDragEnd: (Float) -> Unit,
@@ -344,6 +355,73 @@ fun QuickSettingsOverlay(
             if (cur > 0) lastNonZeroVol = cur
         } catch (_: Exception) {
             sliderVol = 0f
+        }
+    }
+
+    // Live sync with hardware volume buttons while Quick Settings is open
+    DisposableEffect(context, audioManager) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                try {
+                    val cur = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: return
+                    sliderVol = cur.toFloat()
+                    if (cur > 0) lastNonZeroVol = cur
+                } catch (_: Exception) {
+                }
+            }
+        }
+        try {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+        } catch (_: Exception) {
+        }
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    var sliderBrightness by remember {
+        mutableFloatStateOf(
+            try {
+                Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128).toFloat()
+            } catch (_: Exception) {
+                128f
+            }
+        )
+    }
+    DisposableEffect(context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                try {
+                    sliderBrightness = Settings.System.getInt(
+                        context.contentResolver,
+                        Settings.System.SCREEN_BRIGHTNESS,
+                        128
+                    ).toFloat()
+                } catch (_: Exception) {
+                }
+            }
+        }
+        try {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS),
+                false,
+                observer
+            )
+        } catch (_: Exception) {
+        }
+        onDispose {
+            try {
+                context.contentResolver.unregisterContentObserver(observer)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -557,19 +635,74 @@ fun QuickSettingsOverlay(
                     renderTile = { item ->
                         val tile = QuickSettingTile.fromId(item.tileId)
                         if (tile == QuickSettingTile.VOLUME_SLIDER) {
-                            NothingDotVolumeSliderTile(
+                            NothingDotSliderTile(
+                                icon = if (volPct == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = "Volume",
                                 value = sliderVol,
-                                minVol = minVol,
-                                maxVol = maxVol,
-                                volPct = volPct,
+                                minVal = minVol,
+                                maxVal = maxVol,
+                                pct = volPct,
                                 interactive = !isEditingTiles,
-                                onVolumeChange = { next ->
+                                onValueChange = { next ->
                                     sliderVol = next
                                     val targetVol = next.roundToInt().coerceIn(minVol, maxVol)
                                     if (targetVol > 0) lastNonZeroVol = targetVol
                                     try {
                                         audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
                                     } catch (_: Exception) {
+                                    }
+                                }
+                            )
+                        } else if (tile == QuickSettingTile.BRIGHTNESS_SLIDER) {
+                            val bPct = ((sliderBrightness / 255f) * 100f).roundToInt().coerceIn(0, 100)
+                            NothingDotSliderTile(
+                                icon = Icons.Default.Brightness6,
+                                contentDescription = "Brightness",
+                                value = sliderBrightness,
+                                minVal = 5,
+                                maxVal = 255,
+                                pct = bPct,
+                                interactive = !isEditingTiles,
+                                onIconClick = {
+                                    if (!Settings.System.canWrite(context)) {
+                                        try {
+                                            val intent = Intent(
+                                                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                                Uri.parse("package:${context.packageName}")
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            context.startActivity(intent)
+                                        } catch (_: Exception) {
+                                            launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
+                                        }
+                                    } else {
+                                        launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
+                                    }
+                                },
+                                onValueChange = { next ->
+                                    sliderBrightness = next.coerceIn(5f, 255f)
+                                    val target = sliderBrightness.roundToInt().coerceIn(5, 255)
+                                    try {
+                                        (context as? android.app.Activity)?.window?.let { win ->
+                                            win.attributes = win.attributes.apply {
+                                                screenBrightness = (target / 255f).coerceIn(0.02f, 1f)
+                                            }
+                                        }
+                                    } catch (_: Exception) {
+                                    }
+                                    if (Settings.System.canWrite(context)) {
+                                        try {
+                                            Settings.System.putInt(
+                                                context.contentResolver,
+                                                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                                                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                                            )
+                                            Settings.System.putInt(
+                                                context.contentResolver,
+                                                Settings.System.SCREEN_BRIGHTNESS,
+                                                target
+                                            )
+                                        } catch (_: Exception) {
+                                        }
                                     }
                                 }
                             )
@@ -667,6 +800,10 @@ fun QuickSettingsOverlay(
                                         onDismiss()
                                         onOpenEssential()
                                     }
+                                    QuickSettingTile.GLYPH_MATRIX -> {
+                                        onDismiss()
+                                        onOpenGlyph()
+                                    }
                                     QuickSettingTile.WEATHER_APP -> {
                                         onDismiss()
                                         onOpenWeather()
@@ -749,7 +886,8 @@ fun QuickSettingsOverlay(
                                         onOpenLauncherSettings()
                                     }
                                     QuickSettingTile.HOMESWAP -> openHomeSwap()
-                                    QuickSettingTile.VOLUME_SLIDER -> {}
+                                    QuickSettingTile.VOLUME_SLIDER,
+                                    QuickSettingTile.BRIGHTNESS_SLIDER -> {}
                                 }
                             }
                         }
@@ -1076,9 +1214,10 @@ private fun QuickPanelResizableGrid(
                                     var curH = resizeTarget.rowSpan * c
                                     val baseL = resizeTarget.col * c
                                     val baseT = resizeTarget.row * c
-                                    val minSpanX = if (resizeTarget.tileId == "VOLUME_SLIDER") 2 else 1
+                                    val isSliderTile = resizeTarget.tileId == "VOLUME_SLIDER" || resizeTarget.tileId == "BRIGHTNESS_SLIDER"
+                                    val minSpanX = if (isSliderTile) 2 else 1
                                     val maxSpanX = (gridCols - resizeTarget.col).coerceIn(1, 4)
-                                    val maxSpanY = if (resizeTarget.tileId == "VOLUME_SLIDER") 1 else 2
+                                    val maxSpanY = if (isSliderTile) 1 else 2
 
                                     while (true) {
                                         val ev = awaitPointerEvent()
@@ -1269,17 +1408,20 @@ private fun QuickPanelResizableGrid(
 }
 
 @Composable
-private fun NothingDotVolumeSliderTile(
+private fun NothingDotSliderTile(
+    icon: ImageVector,
+    contentDescription: String,
     value: Float,
-    minVol: Int,
-    maxVol: Int,
-    volPct: Int,
+    minVal: Int,
+    maxVal: Int,
+    pct: Int,
     interactive: Boolean,
-    onVolumeChange: (Float) -> Unit
+    onIconClick: (() -> Unit)? = null,
+    onValueChange: (Float) -> Unit
 ) {
     val colors = NothingTheme.colors
-    val norm = ((value - minVol) / (maxVol - minVol).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-    val latestOnVol by rememberUpdatedState(onVolumeChange)
+    val norm = ((value - minVal) / (maxVal - minVal).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val latestOnVal by rememberUpdatedState(onValueChange)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1291,10 +1433,18 @@ private fun NothingDotVolumeSliderTile(
             .padding(horizontal = 12.dp)
     ) {
         Icon(
-            imageVector = if (volPct == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-            contentDescription = "Volume",
+            imageVector = icon,
+            contentDescription = contentDescription,
             tint = colors.red,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier
+                .size(18.dp)
+                .then(
+                    if (interactive && onIconClick != null) {
+                        Modifier.clickable(onClick = onIconClick)
+                    } else {
+                        Modifier
+                    }
+                )
         )
         Spacer(Modifier.width(10.dp))
         BoxWithConstraints(
@@ -1304,19 +1454,19 @@ private fun NothingDotVolumeSliderTile(
                 .fillMaxHeight()
                 .then(
                     if (interactive) {
-                        Modifier.pointerInput(minVol, maxVol) {
+                        Modifier.pointerInput(minVal, maxVal) {
                             awaitEachGesture {
                                 val down = awaitFirstDown()
                                 val w = size.width.toFloat().coerceAtLeast(1f)
                                 val frac = (down.position.x / w).coerceIn(0f, 1f)
-                                latestOnVol(minVol + frac * (maxVol - minVol))
+                                latestOnVal(minVal + frac * (maxVal - minVal))
                                 down.consume()
                                 while (true) {
                                     val ev = awaitPointerEvent()
                                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                                     if (!ch.pressed) break
                                     val f = (ch.position.x / w).coerceIn(0f, 1f)
-                                    latestOnVol(minVol + f * (maxVol - minVol))
+                                    latestOnVal(minVal + f * (maxVal - minVal))
                                     ch.consume()
                                 }
                             }
@@ -1348,7 +1498,7 @@ private fun NothingDotVolumeSliderTile(
                     .background(if (colors.isBwScheme) colors.onSurface else colors.red)
             ) {
                 Text(
-                    text = "$volPct",
+                    text = "$pct",
                     color = if (colors.isBwScheme) colors.background else colors.onRed,
                     fontSize = 10.sp,
                     fontFamily = NothingDotFont

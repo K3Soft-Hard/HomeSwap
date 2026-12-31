@@ -71,11 +71,11 @@ fun NothingFolderTile(
     }
 
     if (isOneByOne) {
-        val gap = 3.dp
+        val gap = 2.dp
         val miniIconSize = if (settings.circleIcons) {
-            ((iconSize * 0.66f - gap) / 2f).coerceIn(10.dp, 24.dp)
+            ((iconSize * 0.78f - gap) / 2f).coerceIn(12.dp, 28.dp)
         } else {
-            ((iconSize * 0.74f - gap) / 2f).coerceIn(10.dp, 26.dp)
+            ((iconSize * 0.84f - gap) / 2f).coerceIn(12.dp, 30.dp)
         }
         val previewApps = apps.take(4)
         val rows = previewApps.chunked(2)
@@ -122,7 +122,7 @@ fun NothingFolderTile(
                 .background(colors.surface)
                 .then(if (colors.isLight) Modifier.border(1.dp, colors.hairline, shape) else Modifier)
                 .then(if (interactive) Modifier.clickable { onClick() } else Modifier)
-                .padding(10.dp)
+                .padding(8.dp)
         ) {
             val previewApps = apps.take(9)
             val effectiveCount = previewApps.size.coerceAtLeast(1)
@@ -135,11 +135,11 @@ fun NothingFolderTile(
                 else -> 3
             }
             val rowCount = ceil(effectiveCount / cols.toFloat()).toInt().coerceAtLeast(1)
-            val gap = 6.dp
+            val gap = 4.dp
 
             val availW = (maxWidth - gap * (cols - 1)).coerceAtLeast(16.dp)
             val availH = (maxHeight - gap * (rowCount - 1)).coerceAtLeast(16.dp)
-            val cellIconSize = (minOf(availW / cols, availH / rowCount) * 0.90f).coerceIn(18.dp, 64.dp)
+            val cellIconSize = (minOf(availW / cols, availH / rowCount) * 0.94f).coerceIn(20.dp, 72.dp)
             val rows = previewApps.chunked(cols)
 
             Column(

@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.pk3ju.nothinglauncher.data.AppInfo
 import com.pk3ju.nothinglauncher.data.AppRepository
+import com.pk3ju.nothinglauncher.data.LauncherPrefs
 import com.pk3ju.nothinglauncher.data.LauncherSettings
 import com.pk3ju.nothinglauncher.data.SafeIntents
 import com.pk3ju.nothinglauncher.ui.components.NothingAppIcon
@@ -96,6 +97,7 @@ fun AppDrawerOverlay(
     settings: LauncherSettings,
     pickModeLabel: String?,
     onToggleViewMode: (Boolean) -> Unit,
+    onToggleSortMode: (String) -> Unit,
     onLaunchPackage: (String) -> Unit,
     onAddToHome: (String) -> Unit,
     onPickApp: (String) -> Unit,
@@ -114,9 +116,17 @@ fun AppDrawerOverlay(
     var selectedApp by remember { mutableStateOf<AppInfo?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
 
-    val filteredApps = remember(apps, query) {
-        if (query.isBlank()) apps
+    val filteredApps = remember(apps, query, settings.drawerSortMode, settings.appUsageCounts) {
+        val base = if (query.isBlank()) apps
         else apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
+        if (settings.drawerSortMode == LauncherPrefs.DRAWER_SORT_MOST_USED) {
+            base.sortedWith(
+                compareByDescending<AppInfo> { settings.appUsageCounts[it.packageName] ?: 0 }
+                    .thenBy { it.label.lowercase() }
+            )
+        } else {
+            base
+        }
     }
 
     val closeCleanly: () -> Unit = {
@@ -426,6 +436,28 @@ fun AppDrawerOverlay(
                                 onClick = {
                                     menuExpanded = false
                                     onToggleViewMode(!settings.drawerGridMode)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (settings.drawerSortMode == LauncherPrefs.DRAWER_SORT_MOST_USED) {
+                                            "Sort: A–Z"
+                                        } else {
+                                            "Sort: Most used"
+                                        },
+                                        color = colors.onSurface,
+                                        fontFamily = NothingSansFont
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    val next = if (settings.drawerSortMode == LauncherPrefs.DRAWER_SORT_MOST_USED) {
+                                        LauncherPrefs.DRAWER_SORT_ALPHA
+                                    } else {
+                                        LauncherPrefs.DRAWER_SORT_MOST_USED
+                                    }
+                                    onToggleSortMode(next)
                                 }
                             )
                             DropdownMenuItem(
