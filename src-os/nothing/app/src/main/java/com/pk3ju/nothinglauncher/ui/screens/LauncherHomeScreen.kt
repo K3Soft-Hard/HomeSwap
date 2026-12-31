@@ -143,10 +143,33 @@ fun LauncherHomeScreen(
     val settings by prefs.settings.collectAsStateWithLifecycle()
     val allApps by appRepository.apps.collectAsStateWithLifecycle()
 
-    val pagerState = rememberPagerState(
-        initialPage = settings.mainPage.coerceIn(0, (settings.pageCount - 1).coerceAtLeast(0)),
-        pageCount = { settings.pageCount }
-    )
+    val safePageCount = settings.pageCount.coerceAtLeast(1)
+    val isLooping = settings.loopHomePages && safePageCount > 1
+    val pagerState = androidx.compose.runtime.key(isLooping) {
+        rememberPagerState(
+            initialPage = if (isLooping) {
+                safePageCount * 500 + settings.mainPage.coerceIn(0, safePageCount - 1)
+            } else {
+                settings.mainPage.coerceIn(0, safePageCount - 1)
+            },
+            pageCount = { if (isLooping) safePageCount * 1000 else safePageCount }
+        )
+    }
+    val currentLogicalPage = pagerState.currentPage % safePageCount
+
+    suspend fun animateToLogicalPage(targetLogical: Int) {
+        val clamped = targetLogical.coerceIn(0, safePageCount - 1)
+        if (!isLooping) {
+            pagerState.animateScrollToPage(clamped)
+        } else {
+            val cur = pagerState.currentPage
+            val curMod = cur % safePageCount
+            var delta = clamped - curMod
+            if (delta > safePageCount / 2) delta -= safePageCount
+            if (delta < -safePageCount / 2) delta += safePageCount
+            pagerState.animateScrollToPage((cur + delta).coerceIn(0, safePageCount * 1000 - 1))
+        }
+    }
 
     var isEditMode by remember { mutableStateOf(false) }
     var selectedItemId by remember { mutableStateOf<String?>(null) }
@@ -394,7 +417,7 @@ fun LauncherHomeScreen(
                 isDrawerVisible ||
                 pendingDeletePage != null ||
                 expandedFolderId != null ||
-                pagerState.currentPage != settings.mainPage
+                currentLogicalPage != settings.mainPage
         ) {
             when {
                 pendingDeletePage != null -> pendingDeletePage = null
@@ -413,8 +436,8 @@ fun LauncherHomeScreen(
                 isDrawerVisible -> closeDrawerAnimated()
                 selectedItemId != null -> selectedItemId = null
                 isEditMode -> isEditMode = false
-                pagerState.currentPage != settings.mainPage -> {
-                    scope.launch { pagerState.animateScrollToPage(settings.mainPage) }
+                currentLogicalPage != settings.mainPage -> {
+                    scope.launch { animateToLogicalPage(settings.mainPage) }
                 }
             }
         }
@@ -525,27 +548,27 @@ fun LauncherHomeScreen(
                                         onClick = { widgetController.reconfigureWidget(selectedHomeItem.appWidgetId) }
                                     )
                                 }
-                                if (settings.pageCount > 1 && pagerState.currentPage > 0) {
+                                if (settings.pageCount > 1 && (isLooping || currentLogicalPage > 0)) {
                                     MiniEditPill(
                                         icon = null,
                                         label = "‹ PG",
                                         active = false,
                                         onClick = {
-                                            val target = pagerState.currentPage - 1
+                                            val target = (currentLogicalPage - 1 + safePageCount) % safePageCount
                                             prefs.moveItemToPage(selectedHomeItem.id, target)
-                                            scope.launch { pagerState.animateScrollToPage(target) }
+                                            scope.launch { animateToLogicalPage(target) }
                                         }
                                     )
                                 }
-                                if (settings.pageCount > 1 && pagerState.currentPage < settings.pageCount - 1) {
+                                if (settings.pageCount > 1 && (isLooping || currentLogicalPage < settings.pageCount - 1)) {
                                     MiniEditPill(
                                         icon = null,
                                         label = "PG ›",
                                         active = false,
                                         onClick = {
-                                            val target = pagerState.currentPage + 1
+                                            val target = (currentLogicalPage + 1) % safePageCount
                                             prefs.moveItemToPage(selectedHomeItem.id, target)
-                                            scope.launch { pagerState.animateScrollToPage(target) }
+                                            scope.launch { animateToLogicalPage(target) }
                                         }
                                     )
                                 }
@@ -579,20 +602,21 @@ fun LauncherHomeScreen(
                                 .padding(horizontal = 2.dp)
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val isMain = pagerState.currentPage == settings.mainPage
+                                val isMain = currentLogicalPage == settings.mainPage
                                 MiniEditPill(
                                     icon = Icons.Default.Home,
                                     label = if (isMain) "MAIN" else "SET MAIN",
                                     active = isMain,
-                                    onClick = { prefs.setMainPage(pagerState.currentPage) }
+                                    onClick = { prefs.setMainPage(currentLogicalPage) }
                                 )
                                 MiniEditPill(
                                     icon = Icons.Default.Add,
                                     label = "PAGE",
                                     active = false,
                                     onClick = {
+                                        val newPageIdx = settings.pageCount
                                         prefs.addPage()
-                                        scope.launch { pagerState.animateScrollToPage(settings.pageCount) }
+                                        scope.launch { animateToLogicalPage(newPageIdx) }
                                     }
                                 )
                                 if (settings.pageCount > 1) {
@@ -600,7 +624,7 @@ fun LauncherHomeScreen(
                                         icon = Icons.Default.DeleteOutline,
                                         label = "DEL",
                                         active = false,
-                                        onClick = { pendingDeletePage = pagerState.currentPage }
+                                        onClick = { pendingDeletePage = currentLogicalPage }
                                     )
                                 }
                             }
@@ -689,7 +713,8 @@ fun LauncherHomeScreen(
                     state = pagerState,
                     userScrollEnabled = !isDraggingGridItem,
                     modifier = Modifier.fillMaxSize()
-                ) { pageIndex ->
+                ) { virtualPage ->
+                    val pageIndex = virtualPage % safePageCount
                     val pageItems = remember(settings.homeItems, settings.hiddenPackages, pageIndex) {
                         settings.homeItems.filter { item ->
                             item.page == pageIndex && (item !is HomeItem.App || item.packageName !in settings.hiddenPackages)
@@ -717,11 +742,18 @@ fun LauncherHomeScreen(
                             prefs.moveOrMergeItem(itemId, pageIndex, targetCol, targetRow, allowMerge)
                         },
                         onEdgePageFlip = { itemId, direction ->
-                            val target = (pageIndex + direction).coerceIn(0, (settings.pageCount - 1).coerceAtLeast(0))
+                            val target = if (isLooping) {
+                                (pageIndex + direction + safePageCount) % safePageCount
+                            } else {
+                                (pageIndex + direction).coerceIn(0, (settings.pageCount - 1).coerceAtLeast(0))
+                            }
                             if (target != pageIndex) {
                                 prefs.moveItemToPage(itemId, target)
                                 selectedItemId = itemId
-                                scope.launch { pagerState.animateScrollToPage(target) }
+                                scope.launch {
+                                    val nextVirtual = (virtualPage + direction).coerceIn(0, (if (isLooping) safePageCount * 1000 else safePageCount) - 1)
+                                    pagerState.animateScrollToPage(nextVirtual)
+                                }
                             }
                         },
                         onRemoveItem = { item -> deleteHomeItem(item) },
@@ -789,7 +821,7 @@ fun LauncherHomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         repeat(settings.pageCount) { idx ->
-                            val isCurrent = idx == pagerState.currentPage
+                            val isCurrent = idx == currentLogicalPage
                             val isMain = idx == settings.mainPage
                             Box(
                                 modifier = Modifier
@@ -932,7 +964,7 @@ fun LauncherHomeScreen(
                 onToggleViewMode = prefs::setDrawerGridMode,
                 onToggleSortMode = prefs::setDrawerSortMode,
                 onLaunchPackage = ::launchAppOrBuiltIn,
-                onAddToHome = { pkg -> prefs.addAppToPage(pkg, pagerState.currentPage) },
+                onAddToHome = { pkg -> prefs.addAppToPage(pkg, currentLogicalPage) },
                 onPickApp = { pkg ->
                     val slot = dockReplaceSlot
                     if (slot != null) prefs.replaceDockApp(slot, pkg)
@@ -1107,7 +1139,7 @@ fun LauncherHomeScreen(
                 gridColumns = settings.gridColumns,
                 gridRows = settings.gridRows,
                 onSelectBuiltIn = { type ->
-                    val newId = prefs.addBuiltInWidget(type, pagerState.currentPage)
+                    val newId = prefs.addBuiltInWidget(type, currentLogicalPage)
                     isWidgetPickerOpen = false
                     if (newId != null && isEditMode) {
                         selectedItemId = newId
@@ -1115,7 +1147,7 @@ fun LauncherHomeScreen(
                 },
                 onSelectExternal = { provider ->
                     isWidgetPickerOpen = false
-                    val targetPage = pagerState.currentPage
+                    val targetPage = currentLogicalPage
                     widgetController.requestBindWidget(provider) { appWidgetId, info ->
                         val (spanC, spanR) = calculateRecommendedSpans(
                             info,
@@ -1240,7 +1272,7 @@ fun LauncherHomeScreen(
                             val removedIds = prefs.deletePage(delPageIdx)
                             removedIds.forEach { wid -> widgetController.deleteWidgetId(wid) }
                             val targetPage = (delPageIdx - 1).coerceAtLeast(0)
-                            scope.launch { pagerState.animateScrollToPage(targetPage) }
+                            scope.launch { animateToLogicalPage(targetPage) }
                         }
                     ) {
                         Text("Delete", color = colors.red, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)

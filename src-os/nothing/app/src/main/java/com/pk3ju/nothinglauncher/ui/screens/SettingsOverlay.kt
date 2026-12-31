@@ -840,6 +840,14 @@ fun SettingsOverlay(
                             onCheckedChange = { prefs.setShowPageIndicator(it) }
                         )
                         SettingsDivider()
+                        SettingsToggleRow(
+                            icon = Icons.Default.RestartAlt,
+                            title = "Loop home screen pages",
+                            subtitle = "Wrap infinitely when swiping past first or last page",
+                            checked = settings.loopHomePages,
+                            onCheckedChange = { prefs.setLoopHomePages(it) }
+                        )
+                        SettingsDivider()
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = "Dock app slots",

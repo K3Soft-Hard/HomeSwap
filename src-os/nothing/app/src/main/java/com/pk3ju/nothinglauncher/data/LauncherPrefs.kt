@@ -33,6 +33,7 @@ data class LauncherSettings(
     val drawerSortMode: String = LauncherPrefs.DRAWER_SORT_ALPHA,
     val appUsageCounts: Map<String, Int> = emptyMap(),
     val showPageIndicator: Boolean = true,
+    val loopHomePages: Boolean = false,
     val wallpaperPreset: String = LauncherPrefs.WALLPAPER_GLASS,
     val customWallpaperPath: String? = null,
     val wallpaperDimAlpha: Float = 0.25f,
@@ -195,7 +196,8 @@ class LauncherPrefs(context: Context) {
             glyphTimerMuteAlarm = prefs.getBoolean(KEY_GLYPH_TIMER_MUTE, false),
             drawerSortMode = prefs.getString(KEY_DRAWER_SORT, DRAWER_SORT_ALPHA) ?: DRAWER_SORT_ALPHA,
             appUsageCounts = decodeIntMap(prefs.getString(KEY_APP_USAGE_COUNTS, null)),
-            showPageIndicator = prefs.getBoolean(KEY_SHOW_PAGE_INDICATOR, true)
+            showPageIndicator = prefs.getBoolean(KEY_SHOW_PAGE_INDICATOR, true),
+            loopHomePages = prefs.getBoolean(KEY_LOOP_HOME_PAGES, false)
         )
     }
 
@@ -258,6 +260,7 @@ class LauncherPrefs(context: Context) {
             .putString(KEY_DRAWER_SORT, updated.drawerSortMode)
             .putString(KEY_APP_USAGE_COUNTS, encodeIntMap(updated.appUsageCounts))
             .putBoolean(KEY_SHOW_PAGE_INDICATOR, updated.showPageIndicator)
+            .putBoolean(KEY_LOOP_HOME_PAGES, updated.loopHomePages)
             .apply()
     }
 
@@ -269,6 +272,7 @@ class LauncherPrefs(context: Context) {
     fun setCircleIcons(circle: Boolean) = update { it.copy(circleIcons = circle) }
     fun setShowLabels(show: Boolean) = update { it.copy(showLabels = show) }
     fun setShowPageIndicator(show: Boolean) = update { it.copy(showPageIndicator = show) }
+    fun setLoopHomePages(loop: Boolean) = update { it.copy(loopHomePages = loop) }
     fun setDrawerSortMode(mode: String) = update { it.copy(drawerSortMode = mode) }
     fun incrementAppUsage(packageName: String) = update { state ->
         val next = state.appUsageCounts.toMutableMap()
@@ -998,6 +1002,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_DOCK_SCALE = "dock_scale"
         private const val KEY_SHOW_DOCK_SEARCH = "show_dock_search"
         private const val KEY_SHOW_PAGE_INDICATOR = "show_page_indicator"
+        private const val KEY_LOOP_HOME_PAGES = "loop_home_pages"
         private const val KEY_DOCK_QSB_WIDGET_ID = "dock_qsb_widget_id"
         private const val KEY_ICON_SCALE = "icon_scale"
         private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"
