@@ -77,8 +77,8 @@
 
 ### 1. Nothing OS Launcher
 
-* **Version:** `v8.0.1` (Experimental)
-* **APK Size:** ~2.8 MB (R8 release build)
+* **Version:** `v8.4.0` (Experimental)
+* **APK Size:** ~2.9 MB (R8 release build)
 * **Info:** Flat dark launcher inspired by Nothing OS. Includes Black & White and Nothing Red (`#D71921`) color schemes, a monochrome icon pack, ~50 built-in widgets, a Weather app clone, an Essential Space clone powered by a small AI model, an in-launcher Quick Settings overlay with a live media volume slider, an optional hidden corner trigger, and a tile editor.
 
 <p align="center">
@@ -88,22 +88,32 @@
 
 #### Nothing OS: My Clone vs. Real OS
 
+> **Legend:** `✅` Good · `🟡` Slightly worse · `🟠` Partial · `❌` Just not
+
 | Feature | My Clone | Real Nothing OS |
 | :--- | :--- | :--- |
 | Home screen & app drawer | ✅ Custom Jetpack Compose launcher | ✅ Native system launcher |
+| Launcher settings | ✅ Dedicated built-in settings hub (grid, icons, themes, layout) | ✅ Built-in launcher customization settings |
+| App hiding | ✅ Built-in hidden apps list (accessible via launcher settings) | ✅ Native hidden icons drawer (swipe right in app drawer) |
+| App drawer search | ✅ Fast local search for installed apps | ✅ Native app drawer search |
+| Resizable folders | ✅ Enlargeable folders that snap to `1×1` circles matching app icons | ✅ Native Nothing enlargeable folders |
+| Real Android widgets | ✅ Supports real third-party widgets via `AppWidgetHost` | ✅ Full native `AppWidgetHost` support |
 | Color schemes | ✅ Black & White and Nothing Red (`#D71921`) | ✅ System-wide theme engine |
 | Monochrome icon pack | ✅ Built-in monochrome icon pack | ✅ Native Nothing monochrome icon pack |
 | Built-in widgets | ✅ ~50 built-in Nothing-style widgets | ✅ Built-in Nothing widgets |
 | Weather app | ✅ Built-in Weather app clone | ✅ Native Nothing Weather app |
 | Quick Settings tile editor | ✅ Reorder and edit launcher tiles | ✅ System-wide tile editor |
-| Essential Space | 🟡 Clone using a small AI model | ✅ Official Essential Space app & system integration |
-| Nothing Quick Settings tiles | 🟡 In-launcher only (corner tap or swipe-in; opens system settings, live media volume, flashlight) | ✅ Global pull-down shade across all apps with direct toggles |
-| System Settings app | 🟡 Opens your phone's real Settings (`ACTION_SETTINGS`) | ✅ Native Nothing Settings app |
-| Lock screen & Always-On Display | 🟡 Uses your phone's existing system lock screen (not replaced) | ✅ Native Nothing lock screen & AOD |
-| System gestures & recents | 🟡 Uses your phone's existing system recents & gestures (not replaced) | ✅ Native recents overview & animations |
-| Global notification shade | 🟡 Uses your phone's existing notification shade | ✅ Full system notification panel |
-| Built-in Glyph app / Interface | ❌ Not included (hardware-specific) | ✅ Built-in Glyph app & LED controls |
-| Nothing Community app | ❌ Not included | ✅ Preinstalled Nothing Community app |
+| Essential Space | 🟡 Custom clone using a small local AI model (no system-wide integration) | ✅ Official Essential Space app & system integration |
+| Glyph Matrix widgets & editor | 🟡 Software-only dot-matrix widgets (animations, image-to-glyph, PNG & JSON export/import; no physical LEDs) | ✅ Hardware Glyph Interface & LED controls |
+| Nothing Quick Settings tiles | 🟡 In-launcher only (corner tap or swipe-in; live media volume, flashlight, shortcuts) | ✅ Global pull-down shade across all apps with direct toggles |
+| Nothing Community app | 🟠 Opens the web app only (no native downloads or offline features) | ✅ Native Nothing Community app |
+| Nothing Playground | 🟠 Opens the web app only (no native integration) | ✅ Native Nothing Playground integration |
+| System Settings app | 🟠 Opens your phone's built-in Settings (`ACTION_SETTINGS`) | ✅ Native Nothing Settings app |
+| Lock screen & Always-On Display | 🟠 Uses your phone's built-in system lock screen | ✅ Native Nothing lock screen & AOD |
+| System gestures & recents | 🟠 Uses your phone's built-in system recents & gestures | ✅ Native recents overview & animations |
+| Global notification shade | 🟠 Uses your phone's built-in notification shade | ✅ Full system notification panel |
+| Built-in hardware Glyph controls | ❌ Not included (requires physical LED hardware) | ✅ Built-in physical LED controls |
+
 
 ---
 
