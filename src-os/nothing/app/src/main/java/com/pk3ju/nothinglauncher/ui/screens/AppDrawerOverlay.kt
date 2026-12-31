@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -162,11 +165,17 @@ fun AppDrawerOverlay(
         }
     }
 
+    val searchFocusRequester = remember { FocusRequester() }
+
     BoxWithConstraints(
         contentAlignment = Alignment.TopCenter,
         modifier = modifier
             .fillMaxSize()
             .background(colors.drawerBg)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {}
     ) {
         val isTablet = maxWidth >= 600.dp
         val drawerColumns = if (isTablet) {
@@ -332,6 +341,12 @@ fun AppDrawerOverlay(
                     .clip(RoundedCornerShape(25.dp))
                     .background(colors.surface)
                     .then(if (colors.isLight) Modifier.border(1.dp, colors.hairline, RoundedCornerShape(25.dp)) else Modifier)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        searchFocusRequester.requestFocus()
+                    }
                     .padding(horizontal = 16.dp)
             ) {
                 Icon(
@@ -352,7 +367,9 @@ fun AppDrawerOverlay(
                         fontFamily = NothingSansFont,
                         textAlign = TextAlign.Center
                     ),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(searchFocusRequester),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
                             if (query.isEmpty()) {

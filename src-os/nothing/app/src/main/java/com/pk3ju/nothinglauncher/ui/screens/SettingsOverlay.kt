@@ -1467,7 +1467,7 @@ private fun AboutPhoneBento(context: Context) {
             Spacer(Modifier.height(10.dp))
             AboutMetaLine("Package", "com.pk3ju.nothinglauncher")
             Spacer(Modifier.height(6.dp))
-            AboutMetaLine("Launcher build", "v8.0.0 · Zero-Root Compose")
+            AboutMetaLine("Launcher build", "v8.0.1 · Zero-Root Compose")
             Spacer(Modifier.height(6.dp))
             AboutMetaLine("Security patch", specs.securityPatch)
         }
