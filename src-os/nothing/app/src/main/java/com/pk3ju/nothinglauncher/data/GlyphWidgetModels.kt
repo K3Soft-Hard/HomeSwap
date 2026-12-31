@@ -218,18 +218,17 @@ object GlyphMatrixMath {
         val botY = (topY + 6).coerceAtMost(height - 5)
         val leftX = ((width - 7) / 2).coerceAtLeast(1)
 
-        val hrColor = if (accentRed) -255 else 255
-        val minColor = if (accentRed) 235 else 220
+        val hrColor = 255
+        val minColor = 220
 
         drawChar3x5(out, width, height, hh[0], leftX, topY, hrColor)
         drawChar3x5(out, width, height, hh[1], leftX + 4, topY, hrColor)
         drawChar3x5(out, width, height, mm[0], leftX, botY, minColor)
         drawChar3x5(out, width, height, mm[1], leftX + 4, botY, minColor)
 
-        // Subtle red/white second dot at top-center
         val cx = width / 2
         if (secEven && cx in 0 until width && (topY - 2) >= 0) {
-            out[(topY - 2) * width + cx] = -255
+            out[(topY - 2) * width + cx] = 255
         }
         return GlyphFrame(out)
     }
@@ -260,18 +259,16 @@ object GlyphMatrixMath {
             }
         }
         val fillDeg = (pct / 100.0) * 360.0
-        val ringVal = if (pct <= 20 || accentRed) -255 else 255
         ringPts.forEach { (idx, deg) ->
-            out[idx] = if (deg <= fillDeg) ringVal else 55
+            out[idx] = if (deg <= fillDeg) 255 else 55
         }
 
         val text = if (pct >= 100) "100" else "$pct"
         val totalW = text.length * 4 - 1
         val startX = ((width - totalW) / 2).coerceAtLeast(1)
         val startY = ((height - 5) / 2).coerceAtLeast(1)
-        val txtColor = if (isCharging) -255 else 255
         text.forEachIndexed { idx, ch ->
-            drawChar3x5(out, width, height, ch, startX + idx * 4, startY, txtColor)
+            drawChar3x5(out, width, height, ch, startX + idx * 4, startY, 255)
         }
         return GlyphFrame(out)
     }
@@ -313,19 +310,19 @@ object GlyphPresets {
         )
         for (y in 0 until h) {
             for (x in 0 until w) {
-                if (rows[y][x] == '#') pixels[y * w + x] = -255
+                if (rows[y][x] == '#') pixels[y * w + x] = 255
             }
         }
         return GlyphDesign(
             id = "preset_heart",
-            name = "Red Heart",
+            name = "Heart",
             width = w,
             height = h,
             maskCircular = true,
             mode = GlyphMode.CUSTOM_PREBUILT,
             fps = 6,
             frames = listOf(GlyphFrame(pixels)),
-            accentRed = true
+            accentRed = false
         )
     }
 
@@ -335,13 +332,13 @@ object GlyphPresets {
         val cx = 8f
         val cy = 8f
         val radii = listOf(2.2f, 4.2f, 6.2f, 7.6f)
-        val frames = radii.mapIndexed { idx, r ->
+        val frames = radii.map { r ->
             val pix = MutableList(w * h) { 0 }
             for (y in 0 until h) {
                 for (x in 0 until w) {
                     val d = hypot(x - cx, y - cy)
                     if (kotlin.math.abs(d - r) <= 0.85f) {
-                        pix[y * w + x] = if (idx == 3) -255 else 255
+                        pix[y * w + x] = 255
                     }
                 }
             }
@@ -493,7 +490,7 @@ object GlyphPresets {
             val angle = step * (Math.PI / 3.0) - Math.PI / 2.0
             val dx = (8 + kotlin.math.cos(angle) * 7.2).roundToInt().coerceIn(0, w - 1)
             val dy = (8 + kotlin.math.sin(angle) * 7.2).roundToInt().coerceIn(0, h - 1)
-            pix[dy * w + dx] = -255
+            pix[dy * w + dx] = 255
             GlyphFrame(pix)
         }
         return GlyphDesign(

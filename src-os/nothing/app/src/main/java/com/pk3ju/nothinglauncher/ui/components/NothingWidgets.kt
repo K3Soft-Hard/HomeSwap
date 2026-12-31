@@ -111,6 +111,7 @@ private val SubChipBg: Color @Composable get() = NothingTheme.colors.surfaceElev
 fun RenderBuiltInWidget(
     type: BuiltInWidgetType,
     settings: LauncherSettings,
+    widgetId: String = "",
     onEditQuickNote: () -> Unit,
     onToggleChecklist: (Int) -> Unit,
     onSetWaterCups: (Int) -> Unit = {},
@@ -120,6 +121,7 @@ fun RenderBuiltInWidget(
     onOpenEssential: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenGlyphEditor: () -> Unit = {},
+    onGlyphWidgetTap: (widgetId: String, currentDesign: com.pk3ju.nothinglauncher.data.GlyphDesign) -> Unit = { _, _ -> onOpenGlyphEditor() },
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -193,7 +195,11 @@ fun RenderBuiltInWidget(
             BuiltInWidgetType.RAM_BAR -> RamWidget()
             BuiltInWidgetType.UPTIME_CARD -> UptimeWidget()
             BuiltInWidgetType.NETWORK_STATUS -> NetworkStatusWidget()
-            BuiltInWidgetType.GLYPH_MATRIX -> GlyphMatrixWidget(settings.activeGlyphDesign, onOpenGlyphEditor)
+            BuiltInWidgetType.GLYPH_MATRIX -> GlyphMatrixWidget(
+                widgetId = widgetId,
+                settings = settings,
+                onTap = onGlyphWidgetTap
+            )
         }
     }
 }
@@ -1482,14 +1488,30 @@ private val DOT_GLYPHS: Map<Char, List<String>> = mapOf(
 
 @Composable
 private fun GlyphMatrixWidget(
-    design: com.pk3ju.nothinglauncher.data.GlyphDesign,
-    onOpenEditor: () -> Unit
+    widgetId: String,
+    settings: LauncherSettings,
+    onTap: (String, com.pk3ju.nothinglauncher.data.GlyphDesign) -> Unit
 ) {
     val c = NothingTheme.colors
+    val design = settings.designForWidget(widgetId)
     var frameIdx by remember(design.id) { mutableIntStateOf(0) }
+    var paused by remember(widgetId) { mutableStateOf(false) }
 
-    LaunchedEffect(design.id, design.mode, design.fps, design.frames.size) {
-        if (design.mode == com.pk3ju.nothinglauncher.data.GlyphMode.ANIMATION && design.frames.size > 1) {
+    // Live timer countdown when glyphShowTimer is enabled
+    var timerSec by remember(settings.glyphTimerMinutes, settings.glyphShowTimer) {
+        mutableIntStateOf(settings.glyphTimerMinutes * 60)
+    }
+    LaunchedEffect(settings.glyphShowTimer, paused) {
+        if (settings.glyphShowTimer && !paused) {
+            while (timerSec > 0) {
+                kotlinx.coroutines.delay(1000L)
+                timerSec = (timerSec - 1).coerceAtLeast(0)
+            }
+        }
+    }
+
+    LaunchedEffect(design.id, design.mode, design.fps, design.frames.size, paused, settings.glyphShowTimer) {
+        if (!settings.glyphShowTimer && !paused && design.mode == com.pk3ju.nothinglauncher.data.GlyphMode.ANIMATION && design.frames.size > 1) {
             while (true) {
                 kotlinx.coroutines.delay((1000L / design.fps.coerceIn(1, 15)).coerceAtLeast(60L))
                 frameIdx = (frameIdx + 1) % design.frames.size
@@ -1507,14 +1529,40 @@ private fun GlyphMatrixWidget(
             .clip(shape)
             .background(if (c.isLight) c.surface else Color(0xFF141414))
             .then(if (c.isLight) Modifier.border(1.dp, c.hairline, shape) else Modifier)
-            .clickable { onOpenEditor() }
+            .clickable {
+                if (settings.glyphTapAction == com.pk3ju.nothinglauncher.data.LauncherPrefs.GLYPH_TAP_PLAY_PAUSE) {
+                    paused = !paused
+                } else {
+                    onTap(widgetId, design)
+                }
+            }
             .padding(8.dp)
     ) {
         val side = minOf(maxWidth, maxHeight)
-        com.pk3ju.nothinglauncher.ui.screens.GlyphMatrixCanvas(
-            design = design,
-            frameIndex = frameIdx,
-            modifier = Modifier.size(side)
-        )
+        if (settings.glyphShowTimer) {
+            val total = (settings.glyphTimerMinutes * 60).coerceAtLeast(1)
+            val pct = ((timerSec.toFloat() / total.toFloat()) * 100f).toInt().coerceIn(0, 100)
+            val timerDesign = remember(pct) {
+                com.pk3ju.nothinglauncher.data.GlyphDesign(
+                    id = "live_timer",
+                    name = "Timer",
+                    mode = com.pk3ju.nothinglauncher.data.GlyphMode.STATIC,
+                    frames = listOf(
+                        com.pk3ju.nothinglauncher.data.GlyphMatrixMath.renderBatteryFrame(17, 17, pct, false, false)
+                    )
+                )
+            }
+            com.pk3ju.nothinglauncher.ui.screens.GlyphMatrixCanvas(
+                design = timerDesign,
+                frameIndex = 0,
+                modifier = Modifier.size(side)
+            )
+        } else {
+            com.pk3ju.nothinglauncher.ui.screens.GlyphMatrixCanvas(
+                design = design,
+                frameIndex = frameIdx,
+                modifier = Modifier.size(side)
+            )
+        }
     }
 }

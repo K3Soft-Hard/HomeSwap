@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.pk3ju.nothinglauncher.data.AppInfo
 import com.pk3ju.nothinglauncher.data.AppRepository
+import com.pk3ju.nothinglauncher.data.BuiltInWidgetType
+import com.pk3ju.nothinglauncher.data.GlyphDesign
 import com.pk3ju.nothinglauncher.data.GridMath
 import com.pk3ju.nothinglauncher.data.HomeItem
 import com.pk3ju.nothinglauncher.data.LauncherSettings
@@ -136,6 +140,8 @@ fun ResizableGridCanvas(
     onOpenEssential: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenGlyphEditor: () -> Unit = {},
+    onGlyphWidgetTap: (String, GlyphDesign) -> Unit = { _, _ -> onOpenGlyphEditor() },
+    onSetWidgetGlyph: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -796,6 +802,7 @@ fun ResizableGridCanvas(
                                     RenderBuiltInWidget(
                                         type = item.widgetType,
                                         settings = settings,
+                                        widgetId = item.id,
                                         onEditQuickNote = { if (!isEditMode && !isTransforming && !isSelected) onEditQuickNote() },
                                         onToggleChecklist = { idx -> if (!isEditMode && !isTransforming && !isSelected) onToggleChecklist(idx) },
                                         onSetWaterCups = { cups -> if (!isEditMode && !isTransforming && !isSelected) onSetWaterCups(cups) },
@@ -804,7 +811,8 @@ fun ResizableGridCanvas(
                                         onOpenWeather = { if (!isEditMode && !isTransforming && !isSelected) onOpenWeather() },
                                         onOpenEssential = { if (!isEditMode && !isTransforming && !isSelected) onOpenEssential() },
                                         onOpenSettings = { if (!isEditMode && !isTransforming && !isSelected) onOpenSettings() },
-                                        onOpenGlyphEditor = { if (!isEditMode && !isTransforming && !isSelected) onOpenGlyphEditor() }
+                                        onOpenGlyphEditor = { if (!isEditMode && !isTransforming && !isSelected) onOpenGlyphEditor() },
+                                        onGlyphWidgetTap = { wId, d -> if (!isEditMode && !isTransforming && !isSelected) onGlyphWidgetTap(wId, d) }
                                     )
                                 }
                             }
@@ -942,6 +950,61 @@ fun ResizableGridCanvas(
                                 HorizontalDivider(color = colors.hairline.copy(alpha = 0.5f))
                             }
                             is HomeItem.BuiltInWidget, is HomeItem.ExternalWidget -> {
+                                if (activePopup is HomeItem.BuiltInWidget && activePopup.widgetType == BuiltInWidgetType.GLYPH_MATRIX) {
+                                    val curWidgetGlyphId = settings.designForWidget(activePopup.id).id
+                                    Text(
+                                        text = "Select Glyph",
+                                        color = colors.muted,
+                                        fontSize = 11.sp,
+                                        fontFamily = NothingSansFont,
+                                        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .padding(bottom = 6.dp)
+                                    ) {
+                                        settings.glyphDesigns.forEach { g ->
+                                            val sel = g.id == curWidgetGlyphId
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (sel) colors.onSurface else colors.surfaceElevated)
+                                                    .clickable {
+                                                        onSetWidgetGlyph(activePopup.id, g.id)
+                                                        popupItem = null
+                                                    }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            ) {
+                                                Text(
+                                                    text = g.name,
+                                                    color = if (sel) colors.background else colors.onSurface,
+                                                    fontSize = 11.sp,
+                                                    fontFamily = NothingSansFont,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                    HorizontalDivider(color = colors.hairline.copy(alpha = 0.5f))
+                                    Text(
+                                        text = "Edit Glyph",
+                                        color = colors.onSurface,
+                                        fontSize = 13.sp,
+                                        fontFamily = NothingSansFont,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                popupItem = null
+                                                onOpenGlyphEditor()
+                                            }
+                                            .padding(vertical = 8.dp)
+                                    )
+                                    HorizontalDivider(color = colors.hairline.copy(alpha = 0.5f))
+                                }
                                 Text(
                                     text = "Resize",
                                     color = colors.onSurface,

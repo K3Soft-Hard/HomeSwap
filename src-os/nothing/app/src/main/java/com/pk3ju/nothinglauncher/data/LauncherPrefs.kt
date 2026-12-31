@@ -62,14 +62,12 @@ data class LauncherSettings(
     val quickSettingsBoxScale: Float = 1f,
     val quickSettingsAnywhere: Boolean = false,
     val glyphDesigns: List<GlyphDesign> = GlyphPresets.builtInDesigns(),
-    val activeGlyphDesignId: String = "preset_pulse",
-    val glyphAlwaysOn: Boolean = false,
-    val glyphFlipToMute: Boolean = false,
-    val glyphVolumeIndicator: Boolean = true,
-    val glyphProgress: Boolean = true,
+    val activeGlyphDesignId: String = "preset_time",
+    val widgetGlyphMap: Map<String, String> = emptyMap(),
+    val glyphTapAction: String = LauncherPrefs.GLYPH_TAP_EDITOR,
+    val glyphShowTimer: Boolean = false,
     val glyphTimerMinutes: Int = 10,
-    val glyphTimerMuteAlarm: Boolean = false,
-    val glyphTimerAutoPopup: Boolean = false
+    val glyphTimerMuteAlarm: Boolean = false
 ) {
     val monochromeIcons: Boolean get() = iconStyleMode != LauncherPrefs.ICON_STYLE_SYSTEM
     val redAccentIcons: Boolean get() = iconStyleMode == LauncherPrefs.ICON_STYLE_NOTHING_RED
@@ -77,7 +75,12 @@ data class LauncherSettings(
     val activeGlyphDesign: GlyphDesign
         get() = glyphDesigns.firstOrNull { it.id == activeGlyphDesignId }
             ?: glyphDesigns.firstOrNull()
-            ?: GlyphPresets.ringPulsePreset()
+            ?: GlyphPresets.timeClockPreset()
+
+    fun designForWidget(widgetId: String): GlyphDesign {
+        val id = widgetGlyphMap[widgetId] ?: activeGlyphDesignId
+        return glyphDesigns.firstOrNull { it.id == id } ?: activeGlyphDesign
+    }
 }
 
 class LauncherPrefs(context: Context) {
@@ -130,8 +133,8 @@ class LauncherPrefs(context: Context) {
             iconStyleMode = savedIconMode,
             circleIcons = prefs.getBoolean(KEY_CIRCLE_ICONS, true),
             showLabels = prefs.getBoolean(KEY_SHOW_LABELS, false),
-            gridColumns = prefs.getInt(KEY_GRID_COLUMNS, defaultCols).coerceIn(4, 10),
-            gridRows = prefs.getInt(KEY_GRID_ROWS, defaultRows).coerceIn(4, 10),
+            gridColumns = prefs.getInt(KEY_GRID_COLUMNS, defaultCols).coerceIn(4, 12),
+            gridRows = prefs.getInt(KEY_GRID_ROWS, defaultRows).coerceIn(4, 12),
             dockSlots = prefs.getInt(KEY_DOCK_SLOTS, defaultDock).coerceIn(4, 6),
             dockScale = prefs.getFloat(KEY_DOCK_SCALE, if (isTabletDefault) 1.12f else 1.0f).coerceIn(0.75f, 1.40f),
             showDockSearchBar = prefs.getBoolean(KEY_SHOW_DOCK_SEARCH, true),
@@ -175,14 +178,12 @@ class LauncherPrefs(context: Context) {
             quickSettingsAnywhere = prefs.getBoolean(KEY_QS_ANYWHERE, false),
             glyphDesigns = GlyphJson.decodeDesignList(prefs.getString(KEY_GLYPH_DESIGNS_JSON, null))
                 ?: GlyphPresets.builtInDesigns(),
-            activeGlyphDesignId = prefs.getString(KEY_ACTIVE_GLYPH_ID, "preset_pulse") ?: "preset_pulse",
-            glyphAlwaysOn = prefs.getBoolean(KEY_GLYPH_ALWAYS_ON, false),
-            glyphFlipToMute = prefs.getBoolean(KEY_GLYPH_FLIP_MUTE, false),
-            glyphVolumeIndicator = prefs.getBoolean(KEY_GLYPH_VOLUME_IND, true),
-            glyphProgress = prefs.getBoolean(KEY_GLYPH_PROGRESS, true),
+            activeGlyphDesignId = prefs.getString(KEY_ACTIVE_GLYPH_ID, "preset_time") ?: "preset_time",
+            widgetGlyphMap = decodeStringMap(prefs.getString(KEY_WIDGET_GLYPH_MAP, null)),
+            glyphTapAction = prefs.getString(KEY_GLYPH_TAP_ACTION, GLYPH_TAP_EDITOR) ?: GLYPH_TAP_EDITOR,
+            glyphShowTimer = prefs.getBoolean(KEY_GLYPH_SHOW_TIMER, false),
             glyphTimerMinutes = prefs.getInt(KEY_GLYPH_TIMER_MIN, 10).coerceIn(1, 60),
-            glyphTimerMuteAlarm = prefs.getBoolean(KEY_GLYPH_TIMER_MUTE, false),
-            glyphTimerAutoPopup = prefs.getBoolean(KEY_GLYPH_TIMER_POPUP, false)
+            glyphTimerMuteAlarm = prefs.getBoolean(KEY_GLYPH_TIMER_MUTE, false)
         )
     }
 
@@ -236,13 +237,11 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_QS_ANYWHERE, updated.quickSettingsAnywhere)
             .putString(KEY_GLYPH_DESIGNS_JSON, GlyphJson.encodeDesignList(updated.glyphDesigns))
             .putString(KEY_ACTIVE_GLYPH_ID, updated.activeGlyphDesignId)
-            .putBoolean(KEY_GLYPH_ALWAYS_ON, updated.glyphAlwaysOn)
-            .putBoolean(KEY_GLYPH_FLIP_MUTE, updated.glyphFlipToMute)
-            .putBoolean(KEY_GLYPH_VOLUME_IND, updated.glyphVolumeIndicator)
-            .putBoolean(KEY_GLYPH_PROGRESS, updated.glyphProgress)
+            .putString(KEY_WIDGET_GLYPH_MAP, encodeStringMap(updated.widgetGlyphMap))
+            .putString(KEY_GLYPH_TAP_ACTION, updated.glyphTapAction)
+            .putBoolean(KEY_GLYPH_SHOW_TIMER, updated.glyphShowTimer)
             .putInt(KEY_GLYPH_TIMER_MIN, updated.glyphTimerMinutes)
             .putBoolean(KEY_GLYPH_TIMER_MUTE, updated.glyphTimerMuteAlarm)
-            .putBoolean(KEY_GLYPH_TIMER_POPUP, updated.glyphTimerAutoPopup)
             .apply()
     }
 
@@ -317,13 +316,16 @@ class LauncherPrefs(context: Context) {
         state.copy(glyphDesigns = nextList, activeGlyphDesignId = nextActive)
     }
 
-    fun setGlyphAlwaysOn(v: Boolean) = update { it.copy(glyphAlwaysOn = v) }
-    fun setGlyphFlipToMute(v: Boolean) = update { it.copy(glyphFlipToMute = v) }
-    fun setGlyphVolumeIndicator(v: Boolean) = update { it.copy(glyphVolumeIndicator = v) }
-    fun setGlyphProgress(v: Boolean) = update { it.copy(glyphProgress = v) }
+    fun setWidgetGlyph(widgetId: String, designId: String) = update { state ->
+        val next = state.widgetGlyphMap.toMutableMap()
+        next[widgetId] = designId
+        state.copy(widgetGlyphMap = next, activeGlyphDesignId = designId)
+    }
+
+    fun setGlyphTapAction(action: String) = update { it.copy(glyphTapAction = action) }
+    fun setGlyphShowTimer(show: Boolean) = update { it.copy(glyphShowTimer = show) }
     fun setGlyphTimerMinutes(m: Int) = update { it.copy(glyphTimerMinutes = m.coerceIn(1, 60)) }
     fun setGlyphTimerMuteAlarm(v: Boolean) = update { it.copy(glyphTimerMuteAlarm = v) }
-    fun setGlyphTimerAutoPopup(v: Boolean) = update { it.copy(glyphTimerAutoPopup = v) }
 
     fun resetLauncherSettings() = update { state ->
         val defaults = LauncherSettings()
@@ -445,8 +447,8 @@ class LauncherPrefs(context: Context) {
     }
 
     fun setGridSize(columns: Int, rows: Int) = update { state ->
-        val c = columns.coerceIn(4, 10)
-        val r = rows.coerceIn(4, 10)
+        val c = columns.coerceIn(4, 12)
+        val r = rows.coerceIn(4, 12)
         val placed = mutableListOf<HomeItem>()
         state.homeItems.forEach { item ->
             val newColSpan = item.colSpan.coerceAtMost(c)
@@ -481,7 +483,7 @@ class LauncherPrefs(context: Context) {
 
     // --- Multi-page management ---
     fun addPage() = update { state ->
-        if (state.pageCount >= 7) state
+        if (state.pageCount >= 12) state
         else state.copy(pageCount = state.pageCount + 1)
     }
 
@@ -881,6 +883,33 @@ class LauncherPrefs(context: Context) {
             }
         }
 
+        private fun encodeStringMap(map: Map<String, String>): String {
+            val obj = JSONObject()
+            map.forEach { (k, v) -> obj.put(k, v) }
+            return obj.toString()
+        }
+
+        private fun decodeStringMap(raw: String?): Map<String, String> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return try {
+                val obj = JSONObject(raw)
+                val out = mutableMapOf<String, String>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    out[k] = obj.optString(k)
+                }
+                out
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        }
+
+        const val GLYPH_TAP_EDITOR = "EDITOR"
+        const val GLYPH_TAP_NEXT = "NEXT"
+        const val GLYPH_TAP_PLAY_PAUSE = "PLAY_PAUSE"
+        const val GLYPH_TAP_TIMER = "TIMER"
+
         private const val PREFS_NAME = "nothing_os_launcher_prefs"
         private const val KEY_LIGHT_THEME = "light_theme"
         private const val KEY_ICON_STYLE_MODE = "icon_style_mode"
@@ -928,12 +957,10 @@ class LauncherPrefs(context: Context) {
         private const val KEY_QS_ANYWHERE = "qs_anywhere"
         private const val KEY_GLYPH_DESIGNS_JSON = "glyph_designs_json"
         private const val KEY_ACTIVE_GLYPH_ID = "active_glyph_id"
-        private const val KEY_GLYPH_ALWAYS_ON = "glyph_always_on"
-        private const val KEY_GLYPH_FLIP_MUTE = "glyph_flip_mute"
-        private const val KEY_GLYPH_VOLUME_IND = "glyph_volume_ind"
-        private const val KEY_GLYPH_PROGRESS = "glyph_progress"
+        private const val KEY_WIDGET_GLYPH_MAP = "widget_glyph_map"
+        private const val KEY_GLYPH_TAP_ACTION = "glyph_tap_action"
+        private const val KEY_GLYPH_SHOW_TIMER = "glyph_show_timer"
         private const val KEY_GLYPH_TIMER_MIN = "glyph_timer_min"
         private const val KEY_GLYPH_TIMER_MUTE = "glyph_timer_mute"
-        private const val KEY_GLYPH_TIMER_POPUP = "glyph_timer_popup"
     }
 }

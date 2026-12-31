@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -80,6 +82,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -151,7 +154,7 @@ fun LauncherHomeScreen(
     var isWallpaperQuickSheetOpen by remember { mutableStateOf(false) }
     var isNoteEditorOpen by remember { mutableStateOf(false) }
     var isGlyphEditorOpen by remember { mutableStateOf(false) }
-    var isHomeMenuOpen by remember { mutableStateOf(false) }
+    var pendingDeletePage by remember { mutableStateOf<Int?>(null) }
     var expandedFolderId by remember { mutableStateOf<String?>(null) }
     var dockReplaceSlot by remember { mutableStateOf<Int?>(null) }
 
@@ -367,12 +370,12 @@ fun LauncherHomeScreen(
                 isEssentialOpen ||
                 isQsVisible ||
                 isDrawerVisible ||
-                isHomeMenuOpen ||
+                pendingDeletePage != null ||
                 expandedFolderId != null ||
                 pagerState.currentPage != settings.mainPage
         ) {
             when {
-                isHomeMenuOpen -> isHomeMenuOpen = false
+                pendingDeletePage != null -> pendingDeletePage = null
                 expandedFolderId != null -> expandedFolderId = null
                 isNoteEditorOpen -> isNoteEditorOpen = false
                 isGlyphEditorOpen -> isGlyphEditorOpen = false
@@ -572,10 +575,7 @@ fun LauncherHomeScreen(
                                         icon = Icons.Default.DeleteOutline,
                                         label = "DEL",
                                         active = false,
-                                        onClick = {
-                                            val removedIds = prefs.deletePage(pagerState.currentPage)
-                                            removedIds.forEach { wid -> widgetController.deleteWidgetId(wid) }
-                                        }
+                                        onClick = { pendingDeletePage = pagerState.currentPage }
                                     )
                                 }
                             }
@@ -628,75 +628,113 @@ fun LauncherHomeScreen(
                                 onLongPress = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     selectedItemId = null
-                                    isHomeMenuOpen = true
+                                    isEditMode = true
                                 }
                             )
                         }
                 )
             }
 
-            // Multi-Page HorizontalPager with Continuous Resize, Magnetic Drag & Cross-Page Flip
-            HorizontalPager(
-                state = pagerState,
-                userScrollEnabled = !isDraggingGridItem,
+            // Multi-Page HorizontalPager with Zoom-Out Frame in Edit Mode + Direct Drag & Resize
+            val homeZoomScale by animateFloatAsState(
+                targetValue = if (isEditMode) 0.90f else 1f,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                label = "homeZoom"
+            )
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-            ) { pageIndex ->
-                val pageItems = remember(settings.homeItems, settings.hiddenPackages, pageIndex) {
-                    settings.homeItems.filter { item ->
-                        item.page == pageIndex && (item !is HomeItem.App || item.packageName !in settings.hiddenPackages)
+                    .graphicsLayer {
+                        scaleX = homeZoomScale
+                        scaleY = homeZoomScale
                     }
-                }
-                ResizableGridCanvas(
-                    pageIndex = pageIndex,
-                    pageCount = settings.pageCount,
-                    items = pageItems,
-                    appsByPackage = appsByPackage,
-                    settings = settings,
-                    isEditMode = isEditMode,
-                    selectedItemId = selectedItemId,
-                    appWidgetHost = widgetController.appWidgetHost,
-                    onEmptySpaceLongPress = {
-                        selectedItemId = null
-                        isHomeMenuOpen = true
-                    },
-                    onSelectItem = { id -> selectedItemId = id },
-                    onDragStateChanged = { dragging, overRemove ->
-                        isDraggingGridItem = dragging
-                        isOverRemoveZone = overRemove
-                    },
-                    onMoveOrMerge = { itemId, targetCol, targetRow, allowMerge ->
-                        prefs.moveOrMergeItem(itemId, pageIndex, targetCol, targetRow, allowMerge)
-                    },
-                    onEdgePageFlip = { itemId, direction ->
-                        val target = (pageIndex + direction).coerceIn(0, (settings.pageCount - 1).coerceAtLeast(0))
-                        if (target != pageIndex) {
-                            prefs.moveItemToPage(itemId, target)
-                            selectedItemId = itemId
-                            scope.launch { pagerState.animateScrollToPage(target) }
+                    .then(
+                        if (isEditMode) {
+                            Modifier
+                                .clip(RoundedCornerShape(24.dp))
+                                .border(1.dp, colors.hairline, RoundedCornerShape(24.dp))
+                                .background(colors.onSurface.copy(alpha = 0.03f))
+                        } else {
+                            Modifier
                         }
-                    },
-                    onRemoveItem = { item -> deleteHomeItem(item) },
-                    onResizeItem = { itemId, newCol, newRow, newW, newH ->
-                        prefs.resizeItem(itemId, newCol, newRow, newW, newH)
-                    },
-                    onLaunchPackage = ::launchAppOrBuiltIn,
-                    onItemHoldWithoutDrag = {},
-                    onFolderClick = { folder -> expandedFolderId = folder.id },
-                    onEditQuickNote = { isNoteEditorOpen = true },
-                    onToggleChecklist = prefs::toggleChecklistItem,
-                    onSetWaterCups = prefs::setWaterCups,
-                    onToggleHabitDay = prefs::toggleHabitDay,
-                    onSetMoodIndex = prefs::setMoodIndex,
-                    onOpenWeather = { launchAppOrBuiltIn(AppRepository.NOTHING_WEATHER_PACKAGE) },
-                    onOpenEssential = { launchAppOrBuiltIn(AppRepository.ESSENTIAL_SPACE_PACKAGE) },
-                    onOpenSettings = { launchAppOrBuiltIn(AppRepository.NOTHING_SETTINGS_PACKAGE) },
-                    onOpenGlyphEditor = { isGlyphEditorOpen = true }
-                )
+                    )
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = !isDraggingGridItem,
+                    modifier = Modifier.fillMaxSize()
+                ) { pageIndex ->
+                    val pageItems = remember(settings.homeItems, settings.hiddenPackages, pageIndex) {
+                        settings.homeItems.filter { item ->
+                            item.page == pageIndex && (item !is HomeItem.App || item.packageName !in settings.hiddenPackages)
+                        }
+                    }
+                    ResizableGridCanvas(
+                        pageIndex = pageIndex,
+                        pageCount = settings.pageCount,
+                        items = pageItems,
+                        appsByPackage = appsByPackage,
+                        settings = settings,
+                        isEditMode = isEditMode,
+                        selectedItemId = selectedItemId,
+                        appWidgetHost = widgetController.appWidgetHost,
+                        onEmptySpaceLongPress = {
+                            selectedItemId = null
+                            isEditMode = !isEditMode
+                        },
+                        onSelectItem = { id -> selectedItemId = id },
+                        onDragStateChanged = { dragging, overRemove ->
+                            isDraggingGridItem = dragging
+                            isOverRemoveZone = overRemove
+                        },
+                        onMoveOrMerge = { itemId, targetCol, targetRow, allowMerge ->
+                            prefs.moveOrMergeItem(itemId, pageIndex, targetCol, targetRow, allowMerge)
+                        },
+                        onEdgePageFlip = { itemId, direction ->
+                            val target = (pageIndex + direction).coerceIn(0, (settings.pageCount - 1).coerceAtLeast(0))
+                            if (target != pageIndex) {
+                                prefs.moveItemToPage(itemId, target)
+                                selectedItemId = itemId
+                                scope.launch { pagerState.animateScrollToPage(target) }
+                            }
+                        },
+                        onRemoveItem = { item -> deleteHomeItem(item) },
+                        onResizeItem = { itemId, newCol, newRow, newW, newH ->
+                            prefs.resizeItem(itemId, newCol, newRow, newW, newH)
+                        },
+                        onLaunchPackage = ::launchAppOrBuiltIn,
+                        onItemHoldWithoutDrag = {},
+                        onFolderClick = { folder -> expandedFolderId = folder.id },
+                        onEditQuickNote = { isNoteEditorOpen = true },
+                        onToggleChecklist = prefs::toggleChecklistItem,
+                        onSetWaterCups = prefs::setWaterCups,
+                        onToggleHabitDay = prefs::toggleHabitDay,
+                        onSetMoodIndex = prefs::setMoodIndex,
+                        onOpenWeather = { launchAppOrBuiltIn(AppRepository.NOTHING_WEATHER_PACKAGE) },
+                        onOpenEssential = { launchAppOrBuiltIn(AppRepository.ESSENTIAL_SPACE_PACKAGE) },
+                        onOpenSettings = { launchAppOrBuiltIn(AppRepository.NOTHING_SETTINGS_PACKAGE) },
+                        onOpenGlyphEditor = { isGlyphEditorOpen = true },
+                        onGlyphWidgetTap = { widgetId, curDesign ->
+                            when (settings.glyphTapAction) {
+                                LauncherPrefs.GLYPH_TAP_NEXT -> {
+                                    val list = settings.glyphDesigns
+                                    if (list.isNotEmpty()) {
+                                        val idx = list.indexOfFirst { it.id == curDesign.id }
+                                        val next = list[(idx + 1) % list.size]
+                                        prefs.setWidgetGlyph(widgetId, next.id)
+                                    }
+                                }
+                                LauncherPrefs.GLYPH_TAP_TIMER -> prefs.setGlyphShowTimer(!settings.glyphShowTimer)
+                                else -> isGlyphEditorOpen = true
+                            }
+                        },
+                        onSetWidgetGlyph = prefs::setWidgetGlyph
+                    )
+                }
             }
 
-            // Page Indicator Dots (long-pressing this strip opens Home Menu even on 100%-full pages!)
+            // Page Indicator Dots (long-pressing this strip toggles zoomed-out Edit Frame even on full pages!)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -706,7 +744,7 @@ fun LauncherHomeScreen(
                             onLongPress = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 selectedItemId = null
-                                isHomeMenuOpen = true
+                                isEditMode = !isEditMode
                             }
                         )
                     }
@@ -1104,96 +1142,52 @@ fun LauncherHomeScreen(
             )
         }
 
-        // Standard Home Menu opened by long-pressing empty home screen space
-        if (isHomeMenuOpen) {
-            val curPage = pagerState.currentPage
-            val isMainPage = curPage == settings.mainPage
-            val isCurPageEmpty = settings.homeItems.none { it.page == curPage }
-            Dialog(onDismissRequest = { isHomeMenuOpen = false }) {
-                Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = colors.surface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, colors.hairline, RoundedCornerShape(26.dp))
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
-                            text = "HOME MENU",
-                            color = colors.onSurface,
-                            fontSize = 15.sp,
-                            fontFamily = NothingDotFont,
-                            letterSpacing = 1.sp
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            HomeEditActionPill(Icons.Default.Widgets, "Widgets", Modifier.weight(1f)) {
-                                isHomeMenuOpen = false
-                                isWidgetPickerOpen = true
-                            }
-                            HomeEditActionPill(Icons.Default.Image, "Wallpaper", Modifier.weight(1f)) {
-                                isHomeMenuOpen = false
-                                isWallpaperQuickSheetOpen = true
-                            }
-                            HomeEditActionPill(Icons.Default.Settings, "Settings", Modifier.weight(1f)) {
-                                isHomeMenuOpen = false
-                                isSettingsOpen = true
-                            }
+        // Confirmation Dialog before deleting a Home Screen page
+        val delPageIdx = pendingDeletePage
+        if (delPageIdx != null) {
+            val itemCountOnPage = settings.homeItems.count { it.page == delPageIdx }
+            AlertDialog(
+                onDismissRequest = { pendingDeletePage = null },
+                containerColor = colors.surface,
+                titleContentColor = colors.onSurface,
+                textContentColor = colors.muted,
+                title = {
+                    Text(
+                        text = "Delete page ${delPageIdx + 1}?",
+                        fontFamily = NothingDotFont,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = if (itemCountOnPage > 0) {
+                            "This page has $itemCountOnPage item(s). Deleting it will remove them from your home screen."
+                        } else {
+                            "Remove this empty home screen page?"
+                        },
+                        fontFamily = NothingSansFont,
+                        fontSize = 13.sp
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingDeletePage = null
+                            val removedIds = prefs.deletePage(delPageIdx)
+                            removedIds.forEach { wid -> widgetController.deleteWidgetId(wid) }
+                            val targetPage = (delPageIdx - 1).coerceAtLeast(0)
+                            scope.launch { pagerState.animateScrollToPage(targetPage) }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        HorizontalDivider(color = colors.hairline)
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Page ${curPage + 1} / ${settings.pageCount}" + if (isMainPage) " · Main" else "",
-                                color = colors.muted,
-                                fontSize = 12.sp,
-                                fontFamily = NothingSansFont
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (!isMainPage) {
-                                    TextButton(onClick = { prefs.setMainPage(curPage) }) {
-                                        Text("Set Main", color = colors.onSurface, fontSize = 12.sp, fontFamily = NothingSansFont)
-                                    }
-                                }
-                                TextButton(onClick = {
-                                    val newIdx = settings.pageCount
-                                    prefs.addPage()
-                                    isHomeMenuOpen = false
-                                    scope.launch { pagerState.animateScrollToPage(newIdx) }
-                                }) {
-                                    Text("+ Page", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
-                                }
-                                if (settings.pageCount > 1 && isCurPageEmpty) {
-                                    TextButton(onClick = {
-                                        val removedWidgetIds = prefs.deletePage(curPage)
-                                        removedWidgetIds.forEach { widgetController.deleteWidgetId(it) }
-                                        isHomeMenuOpen = false
-                                        scope.launch {
-                                            pagerState.animateScrollToPage((curPage - 1).coerceAtLeast(0))
-                                        }
-                                    }) {
-                                        Text("Remove page", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont)
-                                    }
-                                }
-                            }
-                        }
-                        TextButton(
-                            onClick = { isHomeMenuOpen = false },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Close", color = colors.muted, fontFamily = NothingSansFont)
-                        }
+                    ) {
+                        Text("Delete", color = colors.red, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeletePage = null }) {
+                        Text("Cancel", color = colors.muted, fontFamily = NothingSansFont)
                     }
                 }
-            }
+            )
         }
     }
 }

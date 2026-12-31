@@ -394,7 +394,7 @@ fun SettingsOverlay(
                                 SettingsNavRow(
                                     icon = Icons.Default.Info,
                                     title = "About phone",
-                                    subtitle = "Launcher v8.1.0 · ${Build.MODEL}",
+                                    subtitle = "Launcher v8.2.0 · ${Build.MODEL}",
                                     onClick = { currentPage = SettingsPage.ABOUT }
                                 )
                             }
@@ -481,7 +481,7 @@ fun SettingsOverlay(
                             SettingsNavRow(
                                 icon = Icons.Default.Info,
                                 title = "About phone",
-                                subtitle = "Launcher v8.1.0 · ${Build.MODEL}",
+                                subtitle = "Launcher v8.2.0 · ${Build.MODEL}",
                                 onClick = { currentPage = SettingsPage.ABOUT }
                             )
                         }
@@ -786,7 +786,7 @@ fun SettingsOverlay(
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                listOf(4, 5, 6, 7, 8).forEach { cols ->
+                                listOf(4, 5, 6, 7, 8, 10, 12).forEach { cols ->
                                     ModePillChip(
                                         label = "$cols",
                                         selected = settings.gridColumns == cols,
@@ -806,7 +806,7 @@ fun SettingsOverlay(
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                listOf(5, 6, 7, 8, 9).forEach { rows ->
+                                listOf(5, 6, 7, 8, 9, 10, 12).forEach { rows ->
                                     ModePillChip(
                                         label = "$rows",
                                         selected = settings.gridRows == rows,
@@ -1365,7 +1365,7 @@ private fun AboutPhoneBento(context: Context) {
                     }
                     Column {
                         Text(
-                            text = "v8.1.0",
+                            text = "v8.2.0",
                             color = colors.onSurface,
                             fontSize = 30.sp,
                             fontFamily = NothingDotFont,
@@ -1486,7 +1486,7 @@ private fun AboutPhoneBento(context: Context) {
             Spacer(Modifier.height(10.dp))
             AboutMetaLine("Package", "com.pk3ju.nothinglauncher")
             Spacer(Modifier.height(6.dp))
-            AboutMetaLine("Launcher build", "v8.1.0 · Zero-Root Compose")
+            AboutMetaLine("Launcher build", "v8.2.0 · Zero-Root Compose")
             Spacer(Modifier.height(6.dp))
             AboutMetaLine("Security patch", specs.securityPatch)
         }
