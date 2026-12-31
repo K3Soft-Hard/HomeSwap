@@ -55,11 +55,11 @@
 
 ## Overview
 
-**HomeSwap** is a modular, zero-root launcher hub built with **Kotlin** and **Jetpack Compose**. Instead of relying on Lawnchair forks, root access, Shizuku, or overlay permissions, HomeSwap downloads standalone OS-inspired launchers from a remote JSON registry and switches them using Android's native default-home selector (`RoleManager` / `Settings.ACTION_HOME_SETTINGS`).
+**HomeSwap** is a modular, zero-root launcher hub built with **Kotlin** and **Jetpack Compose**. Instead of relying on root access, Shizuku, or overlay permissions, HomeSwap downloads standalone OS-inspired launchers from a this Repo and switches them using Android's native default-home selector (`RoleManager` / `Settings.ACTION_HOME_SETTINGS`).
 
 * Zero root and zero Shizuku required.
 * No "Appear on Top" (`SYSTEM_ALERT_WINDOW`) overlays.
-* Standalone Jetpack Compose builds (not based on Lawnchair).
+* Standalone Jetpack Compose builds.
 * More OS launchers planned later.
 
 ---
