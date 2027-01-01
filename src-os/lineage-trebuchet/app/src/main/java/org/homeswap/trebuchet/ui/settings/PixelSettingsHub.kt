@@ -520,6 +520,22 @@ fun PixelSettingsHub(
                                 },
                             )
                         }
+                        if (!WallpaperHelper.isSystemWallpaper(settings.customWallpaperPath)) {
+                            item {
+                                ActionRow(
+                                    position = SegmentPosition.MIDDLE,
+                                    icon = PixelIcons.Wallpaper,
+                                    badgeBg = Color(0xFFB3E5FC),
+                                    badgeTint = Color(0xFF01579B),
+                                    title = "Use system wallpaper",
+                                    subtitle = "Show your Android system / live wallpaper behind Trebuchet",
+                                    onClick = {
+                                        WallpaperHelper.clearCustomWallpaper(context)
+                                        preferences.setCustomWallpaperPath(WallpaperHelper.SYSTEM_WALLPAPER_SENTINEL)
+                                    },
+                                )
+                            }
+                        }
                         if (settings.customWallpaperPath != null) {
                             item {
                                 ActionRow(
@@ -528,7 +544,7 @@ fun PixelSettingsHub(
                                     badgeBg = Color(0xFFF2B8B5),
                                     badgeTint = Color(0xFF601410),
                                     title = "Use Trebuchet wallpaper",
-                                    subtitle = "Clear custom wallpaper and restore Trebuchet default",
+                                    subtitle = "Restore built-in Trebuchet default wallpaper",
                                     onClick = {
                                         WallpaperHelper.clearCustomWallpaper(context)
                                         preferences.setCustomWallpaperPath(null)

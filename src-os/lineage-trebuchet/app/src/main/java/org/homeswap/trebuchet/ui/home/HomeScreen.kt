@@ -729,7 +729,7 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(52.dp))
         }
 
         // Floating "Drag here to remove" overlay

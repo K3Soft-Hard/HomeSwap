@@ -56,10 +56,11 @@ fun WallpaperStyleSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val useSystemWallpaper = WallpaperHelper.isSystemWallpaper(settings.customWallpaperPath)
     val customBitmap = remember(settings.customWallpaperPath) {
         WallpaperHelper.loadCustomWallpaper(settings.customWallpaperPath)
     }
-    val hasCustomWallpaper = customBitmap != null
+    val hasCustomWallpaper = customBitmap != null || useSystemWallpaper
     val (iconBg, _) = themedIconColors(hasCustomWallpaper)
 
     ModalBottomSheet(
@@ -115,15 +116,39 @@ fun WallpaperStyleSheet(
                     .background(Color(0xFF111C1E))
                     .border(2.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(22.dp)),
             ) {
-                if (customBitmap != null) {
-                    Image(
-                        bitmap = customBitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    TrebuchetWallpaper(modifier = Modifier.fillMaxSize())
+                when {
+                    useSystemWallpaper -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = PixelIcons.Wallpaper,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "System wallpaper",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    customBitmap != null -> {
+                        Image(
+                            bitmap = customBitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    else -> TrebuchetWallpaper(modifier = Modifier.fillMaxSize())
                 }
 
                 Column(
@@ -157,7 +182,7 @@ fun WallpaperStyleSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            // Single Built-In Trebuchet Wallpaper + Pick Photo
+            // Built-In Trebuchet Wallpaper + System Wallpaper + Pick Photo
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -189,6 +214,36 @@ fun WallpaperStyleSheet(
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
                             color = if (settings.customWallpaperPath == null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (useSystemWallpaper) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            .clickable { onSelectWallpaperPath(WallpaperHelper.SYSTEM_WALLPAPER_SENTINEL) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = PixelIcons.Wallpaper,
+                            contentDescription = null,
+                            tint = if (useSystemWallpaper) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Use system wallpaper",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = if (useSystemWallpaper) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         )
                     }
 

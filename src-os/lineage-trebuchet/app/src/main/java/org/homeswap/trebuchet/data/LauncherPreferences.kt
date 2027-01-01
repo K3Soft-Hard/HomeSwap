@@ -60,9 +60,6 @@ data class LauncherSettings(
     val allowHomeRotation: Boolean = false,
     val homePageCount: Int = 1,
     val defaultHomePage: Int = 0,
-    val dockSuggestionsEnabled: Boolean = true,
-    val dockSuggestionCount: Int = 5,
-    val appLaunchCounts: Map<String, Int> = emptyMap(),
     val themedIcons: Boolean = false,
     val customWallpaperPath: String? = null,
     val homeItems: List<HomeItem> = emptyList(),
@@ -112,9 +109,6 @@ class LauncherPreferences(context: Context) {
             allowHomeRotation = prefs.getBoolean(KEY_ALLOW_HOME_ROTATION, false),
             homePageCount = pageCount,
             defaultHomePage = prefs.getInt(KEY_DEFAULT_HOME_PAGE, 0).coerceIn(0, pageCount - 1),
-            dockSuggestionsEnabled = prefs.getBoolean(KEY_DOCK_SUGGESTIONS, true),
-            dockSuggestionCount = prefs.getInt(KEY_DOCK_SUGGESTION_COUNT, 5).coerceIn(1, MAX_DOCK_APPS),
-            appLaunchCounts = decodeLaunchCounts(prefs.getString(KEY_APP_LAUNCH_COUNTS, null)),
             themedIcons = prefs.getBoolean(KEY_THEMED_ICONS, false),
             customWallpaperPath = prefs.getString(KEY_CUSTOM_WALLPAPER_PATH, null)?.takeIf { it.isNotBlank() },
             homeItems = homeItems,
@@ -151,9 +145,6 @@ class LauncherPreferences(context: Context) {
             .putBoolean(KEY_ALLOW_HOME_ROTATION, next.allowHomeRotation)
             .putInt(KEY_HOME_PAGE_COUNT, next.homePageCount)
             .putInt(KEY_DEFAULT_HOME_PAGE, next.defaultHomePage)
-            .putBoolean(KEY_DOCK_SUGGESTIONS, next.dockSuggestionsEnabled)
-            .putInt(KEY_DOCK_SUGGESTION_COUNT, next.dockSuggestionCount)
-            .putString(KEY_APP_LAUNCH_COUNTS, encodeLaunchCounts(next.appLaunchCounts))
             .putBoolean(KEY_THEMED_ICONS, next.themedIcons)
             .putString(KEY_CUSTOM_WALLPAPER_PATH, next.customWallpaperPath)
             .putString(KEY_HOME_ITEMS, HomeGridLogic.encodeItems(next.homeItems))
@@ -232,13 +223,6 @@ class LauncherPreferences(context: Context) {
         current.copy(lockedApps = next)
     }
 
-    fun setDockSuggestionsEnabled(enabled: Boolean) = update { it.copy(dockSuggestionsEnabled = enabled) }
-    fun setDockSuggestionCount(count: Int) = update { it.copy(dockSuggestionCount = count.coerceIn(1, MAX_DOCK_APPS)) }
-    fun recordAppLaunch(appKey: String) = update { current ->
-        val nextCounts = current.appLaunchCounts.toMutableMap()
-        nextCounts[appKey] = (nextCounts[appKey] ?: 0) + 1
-        current.copy(appLaunchCounts = nextCounts)
-    }
     fun setThemedIcons(enabled: Boolean) = update { it.copy(themedIcons = enabled) }
     fun setCustomWallpaperPath(path: String?) = update { it.copy(customWallpaperPath = path) }
     fun setQuickSettingsEnabled(enabled: Boolean) = update { it.copy(quickSettingsEnabled = enabled) }
@@ -585,30 +569,6 @@ class LauncherPreferences(context: Context) {
     private fun decodeList(raw: String?): List<String> =
         raw?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
 
-    private fun encodeLaunchCounts(counts: Map<String, Int>): String {
-        val obj = org.json.JSONObject()
-        counts.entries.sortedByDescending { it.value }.take(40).forEach { (k, v) ->
-            obj.put(k, v)
-        }
-        return obj.toString()
-    }
-
-    private fun decodeLaunchCounts(raw: String?): Map<String, Int> {
-        if (raw.isNullOrBlank()) return emptyMap()
-        return try {
-            val obj = org.json.JSONObject(raw)
-            buildMap {
-                val keys = obj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    put(k, obj.optInt(k, 0))
-                }
-            }
-        } catch (_: Throwable) {
-            emptyMap()
-        }
-    }
-
     companion object {
         private const val PREFS_NAME = "trebuchet_home_prefs"
         private const val KEY_GRID_COLUMNS = "grid_columns"
@@ -619,9 +579,6 @@ class LauncherPreferences(context: Context) {
         private const val KEY_ALLOW_HOME_ROTATION = "allow_home_rotation"
         private const val KEY_HOME_PAGE_COUNT = "home_page_count"
         private const val KEY_DEFAULT_HOME_PAGE = "default_home_page"
-        private const val KEY_DOCK_SUGGESTIONS = "dock_suggestions_enabled"
-        private const val KEY_DOCK_SUGGESTION_COUNT = "dock_suggestion_count"
-        private const val KEY_APP_LAUNCH_COUNTS = "app_launch_counts_json"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_ACCENT_PRESET = "accent_preset"

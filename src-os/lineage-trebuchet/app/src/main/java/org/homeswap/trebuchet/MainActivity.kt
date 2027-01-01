@@ -133,7 +133,6 @@ private fun TrebuchetRoot(
     fun launchWithLockCheck(app: AppEntry) {
         if (app.key in settings.lockedApps) {
             val openAction = {
-                preferences.recordAppLaunch(app.key)
                 SafeIntents.launchApp(context, app.packageName, app.activityName)
             }
             pendingCredentialAction = openAction
@@ -149,7 +148,6 @@ private fun TrebuchetRoot(
                 onError = { pendingCredentialAction = null },
             )
         } else {
-            preferences.recordAppLaunch(app.key)
             SafeIntents.launchApp(context, app.packageName, app.activityName)
         }
     }
@@ -234,18 +232,21 @@ private fun TrebuchetRoot(
                         onClose = { showSettings = false },
                     )
                 } else {
+                    val useSystemWallpaper = WallpaperHelper.isSystemWallpaper(settings.customWallpaperPath)
                     val customWallpaper = remember(settings.customWallpaperPath) {
                         WallpaperHelper.loadCustomWallpaper(settings.customWallpaperPath)
                     }
-                    if (customWallpaper != null) {
-                        Image(
-                            bitmap = customWallpaper,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        TrebuchetWallpaper()
+                    when {
+                        useSystemWallpaper -> Unit
+                        customWallpaper != null -> {
+                            Image(
+                                bitmap = customWallpaper,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        else -> TrebuchetWallpaper()
                     }
 
                     HomeScreen(

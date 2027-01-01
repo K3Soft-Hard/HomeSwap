@@ -14,8 +14,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object WallpaperHelper {
+    const val SYSTEM_WALLPAPER_SENTINEL = "__system__"
     private const val OLD_WALLPAPER_FILENAME = "launcher_custom_wallpaper.jpg"
     private const val WALLPAPER_FILE_PREFIX = "launcher_wallpaper_"
+
+    fun isSystemWallpaper(path: String?): Boolean = path == SYSTEM_WALLPAPER_SENTINEL
 
     suspend fun saveCustomWallpaperAsync(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
         saveCustomWallpaper(context, uri)
@@ -87,7 +90,7 @@ object WallpaperHelper {
     }
 
     fun loadCustomWallpaper(path: String?): ImageBitmap? {
-        if (path.isNullOrBlank()) return null
+        if (path.isNullOrBlank() || path == SYSTEM_WALLPAPER_SENTINEL) return null
         return try {
             val file = File(path)
             if (!file.exists()) return null
