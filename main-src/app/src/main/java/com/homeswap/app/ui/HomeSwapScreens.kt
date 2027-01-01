@@ -861,38 +861,13 @@ private fun OsBackgroundArtwork(
                 )
             }
             "lineage_trebuchet" -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF0B1416)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            repeat(3) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF167C80).copy(alpha = 0.8f))
-                                )
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            repeat(3) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF1C2B2E))
-                                )
-                            }
-                        }
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.bg_lineage_trebuchet),
+                    contentDescription = "Lineage Trebuchet Preview",
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
             else -> {
                 Column(
