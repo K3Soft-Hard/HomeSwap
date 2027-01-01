@@ -471,11 +471,6 @@ private fun DownloadDisclaimerFlowScreen(
         "This app is still experimental. You are responsible for any damage or issues on your device, even though there shouldn't be any.",
         "For a better experience, this is just the launcher. You can download official APKs from the internet for OS-exclusive apps, widgets (such as Now Playing), and other features — again at your own risk."
     )
-    val icons = listOf(
-        Icons.Filled.Info,
-        Icons.Filled.Warning,
-        Icons.Filled.Menu
-    )
 
     BackHandler {
         if (step > 0) step -= 1 else onCancel()
@@ -487,8 +482,7 @@ private fun DownloadDisclaimerFlowScreen(
             .background(OledColors.PitchBlack)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -503,105 +497,74 @@ private fun DownloadDisclaimerFlowScreen(
                 )
             }
             Text(
-                text = "${step + 1} / 3",
+                text = "${step + 1} of 3",
                 style = MaterialTheme.typography.labelLarge,
                 color = OledColors.TextSecondary
             )
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = OledColors.SurfaceCard,
-            border = BorderStroke(1.dp, OledColors.HairlineBorder)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(top = 40.dp),
+            verticalArrangement = Arrangement.Top
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(OledColors.SurfaceElevated)
-                        .border(1.dp, OledColors.HairlineBorder, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icons[step],
-                        contentDescription = null,
-                        tint = if (step == 1) OledColors.WarningAmber else OledColors.TextPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Text(
-                    text = titles[step],
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = OledColors.TextPrimary
-                )
-
-                Text(
-                    text = bodies[step],
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = OledColors.TextSecondary
-                )
-            }
+            Text(
+                text = entry.name,
+                style = MaterialTheme.typography.labelLarge,
+                color = OledColors.TextMuted
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = titles[step],
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = OledColors.TextPrimary
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(
+                text = bodies[step],
+                style = MaterialTheme.typography.bodyLarge,
+                color = OledColors.TextSecondary
+            )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, OledColors.HairlineBorder),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = OledColors.TextPrimary)
             ) {
-                repeat(3) { index ->
-                    val selected = step == index
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .height(6.dp)
-                            .width(if (selected) 24.dp else 6.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) OledColors.TextPrimary else OledColors.TextMuted)
-                    )
-                }
+                Text("Cancel")
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Button(
+                onClick = {
+                    if (step < 2) step += 1 else onContinue()
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OledColors.TextPrimary,
+                    contentColor = OledColors.PitchBlack
+                )
             ) {
-                OutlinedButton(
-                    onClick = onCancel,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, OledColors.HairlineBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = OledColors.TextPrimary)
-                ) {
-                    Text("Cancel")
-                }
-
-                Button(
-                    onClick = {
-                        if (step < 2) step += 1 else onContinue()
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = OledColors.TextPrimary,
-                        contentColor = OledColors.PitchBlack
-                    )
-                ) {
-                    Text(
-                        text = if (step < 2) "Next" else "Download",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                Text(
+                    text = if (step < 2) "Next" else "Download",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -889,31 +852,13 @@ private fun OsBackgroundArtwork(
                 )
             }
             "pixel_os" -> {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(22.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.65f)
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(21.dp))
-                            .background(Color(0xFF283548))
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        repeat(4) { idx ->
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (idx == 0) Color(0xFF4285F4).copy(alpha = 0.8f)
-                                        else Color(0xFF2A3644)
-                                    )
-                            )
-                        }
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.bg_pixel_os),
+                    contentDescription = "Pixel Home Preview",
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
             else -> {
                 Column(
