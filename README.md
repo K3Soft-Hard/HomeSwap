@@ -12,7 +12,7 @@
 ![No Shizuku](https://img.shields.io/badge/Shizuku-Not%20Required-2E7D32?style=flat-square&labelColor=000000)
 ![Experimental](https://img.shields.io/badge/Status-Experimental-B71C1C?style=flat-square&labelColor=000000)
 ![License](https://img.shields.io/badge/License-Apache%202.0-555555?style=flat-square&labelColor=000000)
-
+</div>
 
 ---
 
@@ -45,7 +45,7 @@ Most people who want to experience **Nothing OS**, **Pixel**, or **LineageOS** d
 **HomeSwap** is a modular, zero-root launcher hub built with **Kotlin** and **Jetpack Compose**. Instead of relying on root access, Shizuku, or overlay permissions, HomeSwap downloads standalone OS-inspired launchers from this repo and switches them using Android's native default-home selector (`RoleManager` / `Settings.ACTION_HOME_SETTINGS`).
 
 * Zero root and zero Shizuku required.
-* No "Appear on Top" (`SYSTEM_ALERT_WINDOW`) overlays.
+* No other special system permisions (like Device Admin).
 * Standalone Jetpack Compose builds.
 * More OS launchers planned later.
 
@@ -105,10 +105,31 @@ Most people who want to experience **Nothing OS**, **Pixel**, or **LineageOS** d
 
 ### 2. Pixel Home
 
-* **Status:** Under development
-* **Version:** TBA
-* **APK Size:** TBA
-* **Info:** Under development. Screenshots and feature comparison will be added when the first build is ready.
+* **Version:** `v1.0.19` (First Testing)
+* **APK Size:** ~2.7 MB
+* **Info:** Material You launcher inspired by Pixel Launcher. Includes a pinned At a Glance header (date + weather), a Google widget pill in the dock, compact Material You widgets (clock, weather, battery), custom accent & icon color schemes, a Google Song Search shortcut, and an in-launcher Quick Settings overlay with a `HomeSwap` switch tile.
+
+<p align="center">
+  <img src="pixel-1.jpg" width="30%" alt="Pixel Home Screenshot 1" />
+  <img src="pixel-2.jpg" width="30%" alt="Pixel Home Screenshot 2" />
+</p>
+
+#### Pixel Home: My Clone vs. Real OS
+
+> **Legend:** `✅` Good · `🟡` Slightly worse · `🟠` Partial · `❌` Just not
+
+| Feature | My Clone | Real Pixel OS |
+| :--- | :--- | :--- |
+| Home screen & dock search bar | ✅ Google widget pill in dock + Compose grid | ✅ Native Pixel Launcher |
+| Real Android app widgets | ✅ `AppWidgetHost` support | ✅ Full native support |
+| Fixed At a Glance header | ✅ Date + weather pinned at top | ✅ Native At a Glance |
+| Material You widgets | ✅ Clock, weather & battery | ✅ Native Pixel widgets |
+| Custom accents | ✅ Custom color schemes | ✅ Native Material You themes |
+| Accent Icons | ✅ Monochrome icons with accent | ✅ Native Pixel Icons |
+| Now Playing | 🟡 Shortcut to Google Song Search | ✅ Always-on background song ID |
+| Quick Settings panel | 🟡 In-launcher overlay + HomeSwap tile | ✅ Global pull-down shade |
+| Gestures, recents & lock screen | 🟠 Uses your phone's built-in system UI | ✅ Native Pixel OS |
+| Pixel AI features | ❌ Not included (OS-level apps required) | ✅ Built-in Pixel AI suite |
 
 ---
 
@@ -159,7 +180,7 @@ HomeSwap and its launchers do not use `libsu`, `Shizuku`, `Quickstep`, `SYSTEM_A
 ## Build From Source
 
 ```bash
-git clone https://github.com/K3Soft-Hard/HomeSwap.git
+git clone [https://github.com/K3Soft-Hard/HomeSwap.git](https://github.com/K3Soft-Hard/HomeSwap.git)
 cd HomeSwap
 
 # Build the HomeSwap app selector / hub
