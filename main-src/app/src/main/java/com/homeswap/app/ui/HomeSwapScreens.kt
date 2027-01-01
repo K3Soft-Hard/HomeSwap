@@ -469,7 +469,7 @@ private fun DownloadDisclaimerFlowScreen(
     val bodies = listOf(
         "${entry.name} is a simple clone built to mimic the look and feel of the original OS. It is not the actual official launcher.",
         "This app is still experimental. You are responsible for any damage or issues on your device, even though there shouldn't be any.",
-        "For a better experience, this is just the launcher. You can download official APKs from the internet for OS-exclusive apps, widgets (such as Now Playing), and other features — again at your own risk."
+        "For a better experience, this is just the launcher. You can download official APKs from the internet for OS-exclusive apps, widgets (such as Now Playing), and other features - again at your own risk."
     )
 
     BackHandler {
@@ -859,6 +859,40 @@ private fun OsBackgroundArtwork(
                     alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+            "lineage_trebuchet" -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF0B1416)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF167C80).copy(alpha = 0.8f))
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF1C2B2E))
+                                )
+                            }
+                        }
+                    }
+                }
             }
             else -> {
                 Column(
