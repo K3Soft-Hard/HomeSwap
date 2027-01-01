@@ -216,7 +216,7 @@ fun PixelSettingsHub(
                                 }
                             },
                             modifier = Modifier
-                                .padding(start = 8.dp)
+                                .padding(start = 12.dp, end = 12.dp)
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primaryContainer),

@@ -798,24 +798,7 @@ fun HomeScreen(
                 ) {
                     dockItems.forEachIndexed { idx, (app, isSuggested) ->
                         Box(modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (isSuggested) {
-                                            Modifier
-                                                .padding(horizontal = 2.dp)
-                                                .clip(RoundedCornerShape(18.dp))
-                                                .border(
-                                                    1.dp,
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                                    RoundedCornerShape(18.dp),
-                                                )
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                            ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
                                 AppIconTile(
                                     app = app,
                                     showLabel = false,
@@ -884,8 +867,7 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp)
-                            .height(66.dp),
+                            .height(72.dp),
                     ) {
                         AndroidView(
                             factory = { ctx ->
@@ -898,6 +880,7 @@ fun HomeScreen(
                                 }
                                 val hostView = launcherWidgetHost.createHostView(ctx, settings.dockGoogleWidgetId, dockGoogleInfo)
                                 if (hostView != null) {
+                                    hostView.setPadding(0, 0, 0, 0)
                                     container.addView(
                                         hostView,
                                         android.widget.FrameLayout.LayoutParams(
@@ -913,13 +896,15 @@ fun HomeScreen(
                                 for (i in 0 until container.childCount) {
                                     val child = container.getChildAt(i)
                                     if (child is android.appwidget.AppWidgetHostView) {
-                                        launcherWidgetHost.updateWidgetSize(child, barW, 66)
+                                        child.setPadding(0, 0, 0, 0)
+                                        launcherWidgetHost.updateWidgetSize(child, barW, 72)
                                     }
                                 }
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
                 } else {
                     val googleSearchProvider = remember(settings.dockSearchOpensGoogle) {
                         if (settings.dockSearchOpensGoogle) launcherWidgetHost.findGoogleSearchWidgetProvider() else null
@@ -930,7 +915,7 @@ fun HomeScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 12.dp)
+                            .padding(bottom = 10.dp)
                             .height(52.dp)
                             .clip(RoundedCornerShape(26.dp))
                             .clickable {
@@ -1183,7 +1168,10 @@ fun HomeScreen(
                                                 app.isBuiltInSettings -> onOpenSettings()
                                                 app.isBuiltInWeather -> onOpenWeather()
                                                 app.isBuiltInSongSearch -> SafeIntents.openSongSearch(context)
-                                                else -> SafeIntents.launchApp(context, app.packageName, app.activityName)
+                                                else -> {
+                                                    onRecordAppLaunch(app.key)
+                                                    SafeIntents.launchApp(context, app.packageName, app.activityName)
+                                                }
                                             }
                                         },
                                         onLongClick = { onRemoveAppFromFolder(activeFolder.id, app.key) },

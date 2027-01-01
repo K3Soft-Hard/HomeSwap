@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
@@ -236,6 +237,7 @@ fun QuickSettingsOverlay(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTablet = maxWidth >= 600.dp
+        val useCompactTabletBox = isTablet && !isEditingPanel
         val tabletAnchor = if (settings.quickSettingsCorner == QuickSettingsCorner.TOP_LEFT) {
             Alignment.TopStart
         } else {
@@ -259,16 +261,16 @@ fun QuickSettingsOverlay(
             )
         }
 
-        // Phone: Full shade; Tablet: Compact floating menu anchored to corner (not full screen!)
+        // Phone or Edit Mode: Full shade; Tablet (non-edit): Compact floating menu anchored to corner
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (isTablet) Modifier.statusBarsPadding().padding(16.dp) else Modifier)
+                .then(if (useCompactTabletBox) Modifier.statusBarsPadding().padding(16.dp) else Modifier)
                 .offset { IntOffset(0, qsOffsetY.roundToInt()) },
-            contentAlignment = if (isTablet) tabletAnchor else Alignment.TopCenter,
+            contentAlignment = if (useCompactTabletBox) tabletAnchor else Alignment.TopCenter,
         ) {
-            val containerShape = if (isTablet) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp)
-            val shadeModifier = if (isTablet) {
+            val containerShape = if (useCompactTabletBox) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp)
+            val shadeModifier = if (useCompactTabletBox) {
                 Modifier
                     .widthIn(max = 420.dp)
                     .fillMaxWidth()
@@ -299,146 +301,25 @@ fun QuickSettingsOverlay(
                     },
                 shape = containerShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.97f),
-                shadowElevation = if (isTablet) 12.dp else 0.dp,
+                shadowElevation = if (useCompactTabletBox) 12.dp else 0.dp,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (!isTablet) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)
+                        .then(if (!useCompactTabletBox) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)
                         .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (isEditingPanel) {
-                        // IMG_aa5e61be Android 16 QPR1 Inline "Edit tiles" mode
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    isEditingPanel = false
-                                    selectedItemId = null
-                                    activeTransform = null
-                                    snapPreview = null
-                                },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                            ) {
-                                Icon(
-                                    imageVector = PixelIcons.ArrowBack,
-                                    contentDescription = "Done",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                val selId = selectedItemId
-                                if (selId != null) {
-                                    Button(
-                                        onClick = {
-                                            preferences.removeQuickPanelItem(selId)
-                                            selectedItemId = null
-                                        },
-                                        shape = RoundedCornerShape(20.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                    ) {
-                                        Text("Remove", fontWeight = FontWeight.Medium)
-                                    }
-                                } else {
-                                    TextButton(onClick = { preferences.resetQuickPanelItems() }) {
-                                        Text("Reset")
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Edit tiles",
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Select tiles to rearrange and resize",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(12.dp))
+                    val contentWidthMod = if (isTablet && isEditingPanel) {
+                        Modifier.widthIn(max = 600.dp).fillMaxWidth()
                     } else {
-                        // IMG_26256527 Compact Pixel Quick Settings Status Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp, top = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column {
-                                Text(
-                                    text = dateLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    text = timeLabel,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = PixelIcons.Battery,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = "$batteryPct%",
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
+                        Modifier.fillMaxWidth()
                     }
-
-                    // Active 4-column interactive tile grid (fixed height when editing so catalog scrolls below)
                     val maxRowUsed = QuickPanelGridLogic.ROWS
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (isEditingPanel) {
-                                    Modifier
-                                        .height(390.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                        .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
-                                        .padding(6.dp)
-                                } else {
-                                    Modifier.weight(1f)
-                                },
-                            ),
-                    ) {
-                        val gridW = with(density) { maxWidth.toPx() }
-                        val gridH = with(density) { maxHeight.toPx() }
+                    val activeGridContent: @Composable (Modifier) -> Unit = { gridMod ->
+                        BoxWithConstraints(modifier = gridMod) {
+                            val gridW = with(density) { maxWidth.toPx() }
+                            val gridH = with(density) { maxHeight.toPx() }
                         val cellW = (gridW / QuickPanelGridLogic.COLS).coerceAtLeast(1f)
                         val cellH = (gridH / maxRowUsed).coerceAtLeast(1f)
 
@@ -458,7 +339,7 @@ fun QuickSettingsOverlay(
                                 .pointerInput(Unit) {
                                     val cornerRadius = with(density) { 24.dp.toPx() }
                                     awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                         if (!latestEditing) return@awaitEachGesture
 
                                         val cW = latestCellW
@@ -466,20 +347,34 @@ fun QuickSettingsOverlay(
                                         val gW = latestGridW
                                         val gH = latestGridH
                                         val curItems = latestItems
+                                        val maxW = QuickPanelGridLogic.COLS * cW
+                                        val maxH = 2f * cH
 
-                                        val selected = curItems.firstOrNull { it.id == latestSelectedId }
-                                        var grabbedCorner: QsCorner? = null
-                                        if (selected != null) {
-                                            val l = selected.col * cW
-                                            val t = selected.row * cH
-                                            val r = l + selected.colSpan * cW
-                                            val b = t + selected.rowSpan * cH
-                                            grabbedCorner = when {
+                                        fun hitCorner(item: QuickPanelItem): QsCorner? {
+                                            val l = item.col * cW
+                                            val t = item.row * cH
+                                            val r = l + item.colSpan * cW
+                                            val b = t + item.rowSpan * cH
+                                            return when {
                                                 hypot(down.position.x - l, down.position.y - t) <= cornerRadius -> QsCorner.TOP_LEFT
                                                 hypot(down.position.x - r, down.position.y - t) <= cornerRadius -> QsCorner.TOP_RIGHT
                                                 hypot(down.position.x - l, down.position.y - b) <= cornerRadius -> QsCorner.BOTTOM_LEFT
                                                 hypot(down.position.x - r, down.position.y - b) <= cornerRadius -> QsCorner.BOTTOM_RIGHT
                                                 else -> null
+                                            }
+                                        }
+
+                                        var selected = curItems.firstOrNull { it.id == latestSelectedId }
+                                        var grabbedCorner: QsCorner? = selected?.let { hitCorner(it) }
+                                        if (grabbedCorner == null) {
+                                            for (candidate in curItems) {
+                                                val cHit = hitCorner(candidate)
+                                                if (cHit != null) {
+                                                    selected = candidate
+                                                    grabbedCorner = cHit
+                                                    selectedItemId = candidate.id
+                                                    break
+                                                }
                                             }
                                         }
 
@@ -492,9 +387,10 @@ fun QuickSettingsOverlay(
                                             var lastSnap = QsSnapPreview(selected.col, selected.row, selected.colSpan, selected.rowSpan)
 
                                             while (true) {
-                                                val event = awaitPointerEvent()
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
                                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                                 if (!change.pressed) {
+                                                    change.consume()
                                                     preferences.commitQuickPanelTransform(
                                                         selected.id,
                                                         lastSnap.col,
@@ -512,20 +408,20 @@ fun QuickSettingsOverlay(
                                                 val dy = delta.y
                                                 when (grabbedCorner) {
                                                     QsCorner.TOP_LEFT -> {
-                                                        curL = (curL + dx).coerceIn(0f, curR - cW)
-                                                        curT = (curT + dy).coerceIn(0f, curB - cH)
+                                                        curL = (curL + dx).coerceIn((curR - maxW).coerceAtLeast(0f), curR - cW)
+                                                        curT = (curT + dy).coerceIn((curB - maxH).coerceAtLeast(0f), curB - cH)
                                                     }
                                                     QsCorner.TOP_RIGHT -> {
-                                                        curR = (curR + dx).coerceIn(curL + cW, gW)
-                                                        curT = (curT + dy).coerceIn(0f, curB - cH)
+                                                        curR = (curR + dx).coerceIn(curL + cW, (curL + maxW).coerceAtMost(gW))
+                                                        curT = (curT + dy).coerceIn((curB - maxH).coerceAtLeast(0f), curB - cH)
                                                     }
                                                     QsCorner.BOTTOM_LEFT -> {
-                                                        curL = (curL + dx).coerceIn(0f, curR - cW)
-                                                        curB = (curB + dy).coerceIn(curT + cH, gH)
+                                                        curL = (curL + dx).coerceIn((curR - maxW).coerceAtLeast(0f), curR - cW)
+                                                        curB = (curB + dy).coerceIn(curT + cH, (curT + maxH).coerceAtMost(gH))
                                                     }
                                                     QsCorner.BOTTOM_RIGHT -> {
-                                                        curR = (curR + dx).coerceIn(curL + cW, gW)
-                                                        curB = (curB + dy).coerceIn(curT + cH, gH)
+                                                        curR = (curR + dx).coerceIn(curL + cW, (curL + maxW).coerceAtMost(gW))
+                                                        curB = (curB + dy).coerceIn(curT + cH, (curT + maxH).coerceAtMost(gH))
                                                     }
                                                 }
                                                 val nc = (curL / cW).roundToInt().coerceIn(0, QuickPanelGridLogic.COLS - 1)
@@ -562,9 +458,10 @@ fun QuickSettingsOverlay(
                                         var lastSnap = QsSnapPreview(hit.col, hit.row, hit.colSpan, hit.rowSpan)
 
                                         while (true) {
-                                            val event = awaitPointerEvent()
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
                                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                             if (!change.pressed) {
+                                                change.consume()
                                                 if (started) {
                                                     preferences.commitQuickPanelTransform(
                                                         hit.id,
@@ -579,12 +476,12 @@ fun QuickSettingsOverlay(
                                                 break
                                             }
                                             val delta = change.positionChange()
+                                            change.consume()
                                             totalDrag += delta
                                             if (!started && totalDrag.getDistance() > viewConfiguration.touchSlop) {
                                                 started = true
                                             }
                                             if (started) {
-                                                change.consume()
                                                 curL = (curL + delta.x).coerceIn(0f, (gW - wPx).coerceAtLeast(0f))
                                                 curT = (curT + delta.y).coerceIn(0f, (gH - hPx).coerceAtLeast(0f))
                                                 val nc = (curL / cW).roundToInt().coerceIn(0, QuickPanelGridLogic.COLS - hit.colSpan)
@@ -712,18 +609,95 @@ fun QuickSettingsOverlay(
                                 }
                             }
                         }
+                        }
                     }
 
                     if (isEditingPanel) {
-                        // IMG_aa5e61be Categorized addable tiles cards below active grid
-                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = contentWidthMod,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    isEditingPanel = false
+                                    selectedItemId = null
+                                    activeTransform = null
+                                    snapPreview = null
+                                },
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            ) {
+                                Icon(
+                                    imageVector = PixelIcons.ArrowBack,
+                                    contentDescription = "Done",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val selId = selectedItemId
+                                if (selId != null) {
+                                    Button(
+                                        onClick = {
+                                            preferences.removeQuickPanelItem(selId)
+                                            selectedItemId = null
+                                        },
+                                        shape = RoundedCornerShape(20.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    ) {
+                                        Text("Remove", fontWeight = FontWeight.Medium)
+                                    }
+                                } else {
+                                    TextButton(onClick = { preferences.resetQuickPanelItems() }) {
+                                        Text("Reset")
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
                         val activeTypes = remember(settings.quickPanelItems) {
                             settings.quickPanelItems.map { it.type }.toSet()
                         }
                         LazyColumn(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = contentWidthMod.weight(1f),
+                            userScrollEnabled = activeTransform == null,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            item(key = "edit_header") {
+                                Column {
+                                    Text(
+                                        text = "Edit tiles",
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Select tiles to rearrange and resize",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            item(key = "edit_active_grid") {
+                                activeGridContent(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(380.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                        .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
+                                        .padding(6.dp),
+                                )
+                            }
                             QuickPanelCategory.entries.forEach { cat ->
                                 val catTiles = QuickPanelType.entries.filter { it.category == cat }
                                 item(key = "edit_cat_${cat.name}") {
@@ -825,7 +799,54 @@ fun QuickSettingsOverlay(
                             }
                         }
                     } else {
-                        // IMG_26256527 Bottom Bar: status pill + circular Device Settings + circular Edit Pencil
+                        // Compact Pixel Quick Settings Status Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp, top = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text(
+                                    text = dateLabel,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    text = timeLabel,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = PixelIcons.Battery,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "$batteryPct%",
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+
+                        activeGridContent(Modifier.fillMaxWidth().weight(1f))
+
+                        // Bottom Bar: status pill + circular Device Settings + circular Edit Pencil
                         Spacer(Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),

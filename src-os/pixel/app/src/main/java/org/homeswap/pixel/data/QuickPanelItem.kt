@@ -144,6 +144,8 @@ object QuickPanelGridLogic {
             }.minByOrNull { it.first }
             if (best != null) {
                 result.add(displaced.copy(col = best.second, row = best.third))
+            } else {
+                return items
             }
         }
         return result

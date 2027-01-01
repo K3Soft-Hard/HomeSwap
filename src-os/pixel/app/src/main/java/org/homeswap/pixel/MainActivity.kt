@@ -391,6 +391,7 @@ private fun PixelHomeRoot(
                                 },
                                 onPinToHome = { app -> preferences.pinToHome(app.key) },
                                 onPinToDock = { app -> preferences.pinToDock(app.key) },
+                                onRecordAppLaunch = { app -> preferences.recordAppLaunch(app.key) },
                             )
                         }
 

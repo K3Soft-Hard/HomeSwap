@@ -97,6 +97,7 @@ fun AppDrawerOverlay(
     onOpenWeather: () -> Unit,
     onPinToHome: (AppEntry) -> Unit,
     onPinToDock: (AppEntry) -> Unit,
+    onRecordAppLaunch: (AppEntry) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -234,7 +235,10 @@ fun AppDrawerOverlay(
                                                     searchQuery = ""
                                                     SafeIntents.openSongSearch(context)
                                                 }
-                                                else -> SafeIntents.launchApp(context, sole.packageName, sole.activityName)
+                                                else -> {
+                                                    onRecordAppLaunch(sole)
+                                                    SafeIntents.launchApp(context, sole.packageName, sole.activityName)
+                                                }
                                             }
                                         } else if (q.isNotEmpty()) {
                                             SafeIntents.openGoogleSearchQuery(context, q)
@@ -368,7 +372,10 @@ fun AppDrawerOverlay(
                                             searchQuery = ""
                                             SafeIntents.openSongSearch(context)
                                         }
-                                        else -> SafeIntents.launchApp(context, app.packageName, app.activityName)
+                                        else -> {
+                                            onRecordAppLaunch(app)
+                                            SafeIntents.launchApp(context, app.packageName, app.activityName)
+                                        }
                                     }
                                 },
                                 onLongClick = {
