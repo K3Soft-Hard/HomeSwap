@@ -192,6 +192,13 @@ class LauncherPrefs(context: Context) {
                 ?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }
                 ?: DEFAULT_QS_TILES,
             quickSettingsItems = decodeQuickPanelItems(prefs.getString(KEY_QS_ITEMS_JSON, null))
+                ?.let { saved ->
+                    val hasCoreLayout = saved.any {
+                        it.tileId == "VOLUME_SLIDER" || it.tileId == "BRIGHTNESS_SLIDER" ||
+                            it.tileId == "MOBILE_DATA" || it.tileId == "AIRPLANE"
+                    }
+                    if (!hasCoreLayout && saved.size <= 8 && saved.all { it.row <= 1 }) DEFAULT_QS_ITEMS else saved
+                }
                 ?: DEFAULT_QS_ITEMS,
             quickSettingsBoxX = prefs.getFloat(KEY_QS_BOX_X, 1f).coerceIn(0f, 1f),
             quickSettingsBoxY = prefs.getFloat(KEY_QS_BOX_Y, 0f).coerceIn(0f, 0.45f),
@@ -969,14 +976,18 @@ class LauncherPrefs(context: Context) {
         const val QS_CORNER_TOP_LEFT = "TOP_LEFT"
         val DEFAULT_QS_TILES = listOf("FLASHLIGHT", "DICE", "COIN", "STOPWATCH", "POMODORO", "BREATHE", "DARK_MODE", "MUTE_MEDIA")
         val DEFAULT_QS_ITEMS = listOf(
-            QuickPanelItem("qs_torch", "FLASHLIGHT", col = 0, row = 0, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_dice", "DICE", col = 1, row = 0, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_coin", "COIN", col = 2, row = 0, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_mute", "MUTE_MEDIA", col = 3, row = 0, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_sw", "STOPWATCH", col = 0, row = 1, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_pomo", "POMODORO", col = 1, row = 1, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_breathe", "BREATHE", col = 2, row = 1, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_dark", "DARK_MODE", col = 3, row = 1, colSpan = 1, rowSpan = 1)
+            QuickPanelItem("qs_mobile", "MOBILE_DATA", col = 0, row = 0, colSpan = 2, rowSpan = 1),
+            QuickPanelItem("qs_airplane", "AIRPLANE", col = 0, row = 1, colSpan = 2, rowSpan = 1),
+            QuickPanelItem("qs_volume", "VOLUME_SLIDER", col = 2, row = 0, colSpan = 1, rowSpan = 2),
+            QuickPanelItem("qs_brightness", "BRIGHTNESS_SLIDER", col = 3, row = 0, colSpan = 1, rowSpan = 2),
+            QuickPanelItem("qs_torch", "FLASHLIGHT", col = 0, row = 2, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_dice", "DICE", col = 1, row = 2, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_coin", "COIN", col = 2, row = 2, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_mute", "MUTE_MEDIA", col = 3, row = 2, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_sw", "STOPWATCH", col = 0, row = 3, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_pomo", "POMODORO", col = 1, row = 3, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_breathe", "BREATHE", col = 2, row = 3, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_dark", "DARK_MODE", col = 3, row = 3, colSpan = 1, rowSpan = 1)
         )
 
         private fun encodeQuickPanelItems(items: List<QuickPanelItem>): String {
