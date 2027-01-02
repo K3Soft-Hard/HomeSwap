@@ -534,10 +534,18 @@ class LauncherPrefs(context: Context) {
     fun toggleHiddenPackage(packageName: String) = update { state ->
         val next = state.hiddenPackages.toMutableSet()
         if (packageName in next) next.remove(packageName) else next.add(packageName)
-        state.copy(hiddenPackages = next)
+        state.copy(
+            hiddenPackages = next,
+            dockPackages = state.dockPackages.filterNot { it in next }
+        )
     }
 
-    fun setHiddenPackages(packages: Set<String>) = update { it.copy(hiddenPackages = packages) }
+    fun setHiddenPackages(packages: Set<String>) = update { state ->
+        state.copy(
+            hiddenPackages = packages,
+            dockPackages = state.dockPackages.filterNot { it in packages }
+        )
+    }
 
     fun toggleChecklistItem(index: Int) = update { state ->
         if (index !in state.checklistStates.indices) state
@@ -862,13 +870,19 @@ class LauncherPrefs(context: Context) {
         state.copy(dockPackages = list.filter { it.isNotBlank() }.distinct().take(6))
     }
 
-    fun addToDock(packageName: String) = update { state ->
-        if (packageName.isBlank() || packageName in state.dockPackages) return@update state
+    fun addToDock(packageName: String, visibleInstalledPackages: Set<String>? = null) = update { state ->
+        if (packageName.isBlank()) return@update state
         val maxSlots = state.dockSlots.coerceIn(4, 6)
-        val next = if (state.dockPackages.size < maxSlots) {
-            state.dockPackages + packageName
+        val cleaned = state.dockPackages.filter { pkg ->
+            pkg !in state.hiddenPackages && (visibleInstalledPackages == null || pkg in visibleInstalledPackages)
+        }
+        if (packageName in cleaned) {
+            return@update if (cleaned != state.dockPackages) state.copy(dockPackages = cleaned) else state
+        }
+        val next = if (cleaned.size < maxSlots) {
+            cleaned + packageName
         } else {
-            state.dockPackages.dropLast(1) + packageName
+            cleaned.dropLast(1) + packageName
         }
         state.copy(dockPackages = next.distinct().take(maxSlots))
     }

@@ -1095,7 +1095,7 @@ fun LauncherHomeScreen(
                 onLaunchPackage = ::launchAppOrBuiltIn,
                 onAddToHome = { pkg -> prefs.addAppToPage(pkg, currentLogicalPage) },
                 onToggleDock = { pkg, inDock ->
-                    if (inDock) prefs.removeFromDock(pkg) else prefs.addToDock(pkg)
+                    if (inDock) prefs.removeFromDock(pkg) else prefs.addToDock(pkg, appsByPackage.keys)
                 },
                 onPickApp = { pkg ->
                     val slot = dockReplaceSlot

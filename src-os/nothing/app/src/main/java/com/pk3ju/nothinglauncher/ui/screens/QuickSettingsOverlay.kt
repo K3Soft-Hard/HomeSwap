@@ -587,89 +587,6 @@ fun QuickSettingsOverlay(
 
             Spacer(Modifier.height(10.dp))
 
-            // Header action row: Edit (pencil) pill on left; Settings (gear) & Power on right
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (isEditingTiles) colors.red else colors.surface)
-                            .then(
-                                if (panelSurfaceBorder != Color.Transparent && !isEditingTiles) {
-                                    Modifier.border(1.dp, panelSurfaceBorder, CircleShape)
-                                } else Modifier
-                            )
-                            .clickable {
-                                isEditingTiles = !isEditingTiles
-                                if (!isEditingTiles) selectedItemId = null
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isEditingTiles) Icons.Default.Check else Icons.Default.Edit,
-                            contentDescription = if (isEditingTiles) "Done" else "Edit",
-                            tint = if (isEditingTiles) colors.onRed else colors.onSurface,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (isEditingTiles) "Done" else "Edit",
-                            color = if (isEditingTiles) colors.onRed else colors.onSurface,
-                            fontSize = 13.sp,
-                            fontFamily = NothingSansFont,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    if (isEditingTiles) {
-                        TextButton(onClick = { showResetConfirm = true }) {
-                            Text("Reset", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface)
-                            .then(if (panelSurfaceBorder != Color.Transparent) Modifier.border(1.dp, panelSurfaceBorder, CircleShape) else Modifier)
-                            .clickable { launchSettingsAction(Settings.ACTION_SETTINGS) }
-                    ) {
-                        Icon(Icons.Default.Settings, "System Settings", tint = colors.onSurface, modifier = Modifier.size(18.dp))
-                    }
-
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface)
-                            .then(if (panelSurfaceBorder != Color.Transparent) Modifier.border(1.dp, panelSurfaceBorder, CircleShape) else Modifier)
-                            .clickable {
-                                Toast.makeText(
-                                    context,
-                                    "Power menu requires system privileges",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                    ) {
-                        Icon(Icons.Default.PowerSettingsNew, "Power", tint = colors.red, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
             // 2. Main Scrollable Content
             Column(
                 modifier = Modifier
@@ -952,6 +869,89 @@ fun QuickSettingsOverlay(
                             repeat(4 - rowItems.size) {
                                 Spacer(Modifier.weight(1f))
                             }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                // Bottom action row under tiles: Edit (pencil) pill on left; Settings (gear) & Power on right
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (isEditingTiles) colors.red else colors.surface)
+                                .then(
+                                    if (panelSurfaceBorder != Color.Transparent && !isEditingTiles) {
+                                        Modifier.border(1.dp, panelSurfaceBorder, CircleShape)
+                                    } else Modifier
+                                )
+                                .clickable {
+                                    isEditingTiles = !isEditingTiles
+                                    if (!isEditingTiles) selectedItemId = null
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isEditingTiles) Icons.Default.Check else Icons.Default.Edit,
+                                contentDescription = if (isEditingTiles) "Done" else "Edit",
+                                tint = if (isEditingTiles) colors.onRed else colors.onSurface,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isEditingTiles) "Done" else "Edit",
+                                color = if (isEditingTiles) colors.onRed else colors.onSurface,
+                                fontSize = 13.sp,
+                                fontFamily = NothingSansFont,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        if (isEditingTiles) {
+                            TextButton(onClick = { showResetConfirm = true }) {
+                                Text("Reset", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(colors.surface)
+                                .then(if (panelSurfaceBorder != Color.Transparent) Modifier.border(1.dp, panelSurfaceBorder, CircleShape) else Modifier)
+                                .clickable { launchSettingsAction(Settings.ACTION_SETTINGS) }
+                        ) {
+                            Icon(Icons.Default.Settings, "System Settings", tint = colors.onSurface, modifier = Modifier.size(18.dp))
+                        }
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(colors.surface)
+                                .then(if (panelSurfaceBorder != Color.Transparent) Modifier.border(1.dp, panelSurfaceBorder, CircleShape) else Modifier)
+                                .clickable {
+                                    Toast.makeText(
+                                        context,
+                                        "Power menu requires system privileges",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                        ) {
+                            Icon(Icons.Default.PowerSettingsNew, "Power", tint = colors.red, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
