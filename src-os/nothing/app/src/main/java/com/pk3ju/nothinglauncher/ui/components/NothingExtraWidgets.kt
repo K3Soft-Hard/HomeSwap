@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -70,6 +72,7 @@ import com.pk3ju.nothinglauncher.ui.theme.NothingDotFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingPalette
 import com.pk3ju.nothinglauncher.ui.theme.NothingTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -717,7 +720,10 @@ fun StepCounterWidget() {
 fun DiceRollerWidget() {
     val c = NothingTheme.colors
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     var value by remember { mutableIntStateOf(5) }
+    val spin = remember { androidx.compose.animation.core.Animatable(0f) }
+    val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
     val pips = remember(value) {
         when (value) {
             1 -> listOf(4)
@@ -733,15 +739,32 @@ fun DiceRollerWidget() {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                scaleX = bounce.value
+                scaleY = bounce.value
+            }
             .clip(RoundedCornerShape(24.dp))
             .background(ExtraTileBg)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 value = Random.nextInt(1, 7)
+                scope.launch {
+                    launch {
+                        spin.animateTo(
+                            spin.value + 360f,
+                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.58f, stiffness = 360f)
+                        )
+                    }
+                    bounce.animateTo(0.86f, androidx.compose.animation.core.tween(60))
+                    bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 420f))
+                }
             }
             .padding(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.graphicsLayer { rotationZ = spin.value }
+        ) {
             for (r in 0..2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (col in 0..2) {
@@ -811,18 +834,37 @@ fun DailyQuoteWidget() {
 fun CoinFlipWidget() {
     val c = NothingTheme.colors
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     var heads by remember { mutableStateOf(true) }
+    val flipY = remember { androidx.compose.animation.core.Animatable(0f) }
+    val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                rotationY = flipY.value
+                cameraDistance = 12f * density
+                scaleX = bounce.value
+                scaleY = bounce.value
+            }
             .clip(CircleShape)
             .background(ExtraTileBg)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 heads = Random.nextBoolean()
+                scope.launch {
+                    launch {
+                        flipY.animateTo(
+                            flipY.value + 360f,
+                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 320f)
+                        )
+                    }
+                    bounce.animateTo(0.88f, androidx.compose.animation.core.tween(60))
+                    bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 420f))
+                }
             }
             .padding(8.dp)
     ) {
@@ -847,17 +889,32 @@ fun CoinFlipWidget() {
 fun DecisionDotWidget() {
     val c = NothingTheme.colors
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     var answer by remember { mutableStateOf("ASK") }
+    val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
+    val bg by androidx.compose.animation.animateColorAsState(
+        targetValue = if (answer == "YES") NothingPalette.Red else ExtraTileBg,
+        animationSpec = androidx.compose.animation.core.tween(220),
+        label = "decisionBg"
+    )
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                scaleX = pulse.value
+                scaleY = pulse.value
+            }
             .clip(CircleShape)
-            .background(if (answer == "YES") NothingPalette.Red else ExtraTileBg)
+            .background(bg)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 answer = if (Random.nextBoolean()) "YES" else "NO"
+                scope.launch {
+                    pulse.animateTo(0.86f, androidx.compose.animation.core.tween(60))
+                    pulse.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 420f))
+                }
             }
     ) {
         Text(

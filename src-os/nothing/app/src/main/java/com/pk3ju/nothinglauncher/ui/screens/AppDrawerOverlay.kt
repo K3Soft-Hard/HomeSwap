@@ -727,15 +727,13 @@ private fun DrawerAppActionsDialog(
                 TextButton(onClick = onAddToHome, modifier = Modifier.fillMaxWidth()) {
                     Text("Add to home screen", color = colors.onSurface, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
                 }
-                if (inDock || canAddToDock) {
-                    TextButton(onClick = onToggleDock, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = if (inDock) "Remove from dock" else "Add to dock",
-                            color = colors.onSurface,
-                            fontFamily = NothingSansFont,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                TextButton(onClick = onToggleDock, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = if (inDock) "Remove from dock" else "Pin to dock",
+                        color = colors.onSurface,
+                        fontFamily = NothingSansFont,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 if (!isBuiltIn) {
                     TextButton(onClick = onAppInfo, modifier = Modifier.fillMaxWidth()) {

@@ -70,25 +70,52 @@ import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
+private object SystemWallpaperCache {
+    @Volatile
+    var cachedBitmap: Bitmap? = null
+}
+
 /**
- * Safely loads the current system wallpaper drawable into a downscaled Bitmap (returns null if permission missing).
+ * Safely loads the current system wallpaper drawable into a downscaled Bitmap
+ * with peek/builtIn fallbacks and in-memory caching.
  */
 @Composable
-fun rememberSystemWallpaperBitmap(): Bitmap? {
+fun rememberSystemWallpaperBitmap(reloadKey: Any = Unit): Bitmap? {
     val context = LocalContext.current
-    var bmp by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(context) {
-        bmp = withContext(Dispatchers.IO) {
+    var bmp by remember { mutableStateOf(SystemWallpaperCache.cachedBitmap) }
+    LaunchedEffect(context, reloadKey) {
+        val loaded = withContext(Dispatchers.IO) {
             loadSystemWallpaperSafely(context)
+        }
+        if (loaded != null) {
+            SystemWallpaperCache.cachedBitmap = loaded
+            bmp = loaded
         }
     }
     return bmp
 }
 
 private fun loadSystemWallpaperSafely(context: Context): Bitmap? {
+    val wm = try { WallpaperManager.getInstance(context) } catch (_: Exception) { return null }
+    val drawable = try {
+        wm.drawable
+    } catch (_: SecurityException) {
+        null
+    } catch (_: Exception) {
+        null
+    } ?: try {
+        wm.peekDrawable()
+    } catch (_: SecurityException) {
+        null
+    } catch (_: Exception) {
+        null
+    } ?: try {
+        wm.getBuiltInDrawable(720, 1280, true, 0.5f, 0.5f)
+    } catch (_: Exception) {
+        null
+    } ?: return null
+
     return try {
-        val wm = WallpaperManager.getInstance(context)
-        val drawable = wm.drawable ?: return null
         val w = drawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(720) ?: 540
         val h = drawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(1280) ?: 960
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -96,10 +123,134 @@ private fun loadSystemWallpaperSafely(context: Context): Bitmap? {
         drawable.setBounds(0, 0, w, h)
         drawable.draw(c)
         out
-    } catch (_: SecurityException) {
-        null
     } catch (_: Exception) {
         null
+    }
+}
+
+/**
+ * Fast downscaled 2-pass box blur that guarantees Atmosphere works at full brightness
+ * on all Android versions (including API 29/30 where Compose Modifier.blur is a no-op).
+ */
+@Composable
+fun rememberBlurredBitmap(source: Bitmap?, blurDp: Float): Bitmap? {
+    var blurred by remember(source, blurDp) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(source, blurDp) {
+        if (source == null || blurDp <= 0f) {
+            blurred = null
+            return@LaunchedEffect
+        }
+        blurred = withContext(Dispatchers.IO) {
+            blurBitmapFast(source, radius = (blurDp / 3.5f).toInt().coerceIn(3, 18))
+        }
+    }
+    return blurred
+}
+
+private fun blurBitmapFast(source: Bitmap, radius: Int): Bitmap? {
+    return try {
+        val targetW = 160
+        val targetH = ((source.height.toFloat() / source.width.toFloat().coerceAtLeast(1f)) * targetW)
+            .toInt().coerceIn(90, 320)
+        val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
+        val w = scaled.width
+        val h = scaled.height
+        val pix = IntArray(w * h)
+        scaled.getPixels(pix, 0, w, 0, 0, w, h)
+        val temp = IntArray(w * h)
+        val div = radius * 2 + 1
+
+        // Pass 1: Horizontal + Vertical box blur (repeated twice for smooth Gaussian feel)
+        repeat(2) {
+            for (y in 0 until h) {
+                var rSum = 0; var gSum = 0; var bSum = 0
+                val rowOff = y * w
+                for (i in -radius..radius) {
+                    val px = pix[rowOff + i.coerceIn(0, w - 1)]
+                    rSum += (px shr 16) and 0xFF
+                    gSum += (px shr 8) and 0xFF
+                    bSum += px and 0xFF
+                }
+                for (x in 0 until w) {
+                    temp[rowOff + x] = (0xFF shl 24) or ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+                    val outPx = pix[rowOff + (x - radius).coerceIn(0, w - 1)]
+                    val inPx = pix[rowOff + (x + radius + 1).coerceIn(0, w - 1)]
+                    rSum += ((inPx shr 16) and 0xFF) - ((outPx shr 16) and 0xFF)
+                    gSum += ((inPx shr 8) and 0xFF) - ((outPx shr 8) and 0xFF)
+                    bSum += (inPx and 0xFF) - (outPx and 0xFF)
+                }
+            }
+            for (x in 0 until w) {
+                var rSum = 0; var gSum = 0; var bSum = 0
+                for (i in -radius..radius) {
+                    val px = temp[i.coerceIn(0, h - 1) * w + x]
+                    rSum += (px shr 16) and 0xFF
+                    gSum += (px shr 8) and 0xFF
+                    bSum += px and 0xFF
+                }
+                for (y in 0 until h) {
+                    pix[y * w + x] = (0xFF shl 24) or ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+                    val outPx = temp[(y - radius).coerceIn(0, h - 1) * w + x]
+                    val inPx = temp[(y + radius + 1).coerceIn(0, h - 1) * w + x]
+                    rSum += ((inPx shr 16) and 0xFF) - ((outPx shr 16) and 0xFF)
+                    gSum += ((inPx shr 8) and 0xFF) - ((outPx shr 8) and 0xFF)
+                    bSum += (inPx and 0xFF) - (outPx and 0xFF)
+                }
+            }
+        }
+        Bitmap.createBitmap(pix, w, h, Bitmap.Config.ARGB_8888)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/**
+ * Renders a wallpaper Bitmap with crop-clamped panning & zooming so dragging
+ * aligns within the actual image bounds and never exposes black margins.
+ */
+@Composable
+fun CroppableWallpaperImage(
+    bitmap: Bitmap,
+    blurDp: Float,
+    wallpaperScale: Float,
+    wallpaperOffsetX: Float,
+    wallpaperOffsetY: Float,
+    modifier: Modifier = Modifier
+) {
+    val blurredBmp = rememberBlurredBitmap(bitmap, blurDp)
+    val displayBmp = if (blurDp > 0f && blurredBmp != null) blurredBmp else bitmap
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (blurDp > 0f && blurredBmp == null) Modifier.blur(blurDp.dp) else Modifier)
+    ) {
+        val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val bmpW = bitmap.width.toFloat().coerceAtLeast(1f)
+        val bmpH = bitmap.height.toFloat().coerceAtLeast(1f)
+        val coverScale = maxOf(boxW / bmpW, boxH / bmpH)
+        val userZoom = wallpaperScale.coerceIn(1f, 3.5f)
+        val renderedW = bmpW * coverScale * userZoom
+        val renderedH = bmpH * coverScale * userZoom
+        val maxPanX = ((renderedW - boxW) / 2f).coerceAtLeast(0f)
+        val maxPanY = ((renderedH - boxH) / 2f).coerceAtLeast(0f)
+        val tx = wallpaperOffsetX.coerceIn(-1f, 1f) * maxPanX
+        val ty = wallpaperOffsetY.coerceIn(-1f, 1f) * maxPanY
+
+        Image(
+            bitmap = displayBmp.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = (renderedW / boxW).coerceAtLeast(1f)
+                    scaleY = (renderedH / boxH).coerceAtLeast(1f)
+                    translationX = tx
+                    translationY = ty
+                }
+        )
     }
 }
 
@@ -188,9 +339,8 @@ fun WallpaperStudioOverlay(
                         if (settings.wallpaperPreset == LauncherPrefs.WALLPAPER_CUSTOM) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 val nextScale = (scale * zoom).coerceIn(1f, 3.5f)
-                                val maxPan = (nextScale - 1f) * 0.45f + 0.25f
-                                val nextX = (offX + pan.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(-maxPan, maxPan)
-                                val nextY = (offY + pan.y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(-maxPan, maxPan)
+                                val nextX = (offX + pan.x / (size.width * 0.45f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                                val nextY = (offY + pan.y / (size.height * 0.45f).coerceAtLeast(1f)).coerceIn(-1f, 1f)
                                 scale = nextScale
                                 offX = nextX
                                 offY = nextY
@@ -575,24 +725,21 @@ private fun PreviewWallpaperContent(
 
     when {
         preset == LauncherPrefs.WALLPAPER_CUSTOM && customBitmap != null -> {
-            Image(
-                bitmap = customBitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = mod.graphicsLayer {
-                    scaleX = wallpaperScale
-                    scaleY = wallpaperScale
-                    translationX = wallpaperOffsetX * size.width
-                    translationY = wallpaperOffsetY * size.height
-                }
+            CroppableWallpaperImage(
+                bitmap = customBitmap,
+                blurDp = blurDp,
+                wallpaperScale = wallpaperScale,
+                wallpaperOffsetX = wallpaperOffsetX,
+                wallpaperOffsetY = wallpaperOffsetY
             )
         }
         preset == LauncherPrefs.WALLPAPER_SYSTEM && systemBitmap != null -> {
-            Image(
-                bitmap = systemBitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = mod
+            CroppableWallpaperImage(
+                bitmap = systemBitmap,
+                blurDp = blurDp,
+                wallpaperScale = 1f,
+                wallpaperOffsetX = 0f,
+                wallpaperOffsetY = 0f
             )
         }
         else -> {

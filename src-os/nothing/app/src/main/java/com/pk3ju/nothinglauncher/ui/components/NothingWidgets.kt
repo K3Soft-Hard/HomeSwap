@@ -21,9 +21,21 @@ import android.os.SystemClock
 import androidx.compose.foundation.border
 import android.provider.MediaStore
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -955,14 +967,43 @@ private fun TorchPillWidget() {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var torchOn by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else if (torchOn) 1.02f else 1f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 460f),
+        label = "torchScale"
+    )
+    val bg by animateColorAsState(
+        targetValue = if (torchOn) NothingPalette.Red else TileBg,
+        animationSpec = tween(220),
+        label = "torchBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (torchOn) c.onRed else c.onSurface,
+        animationSpec = tween(220),
+        label = "torchFg"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (torchOn) 1.14f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
+        label = "torchIconScale"
+    )
 
     androidx.compose.foundation.layout.BoxWithConstraints(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(32.dp))
-            .background(if (torchOn) NothingPalette.Red else TileBg)
-            .clickable {
+            .background(bg)
+            .clickable(
+                interactionSource = interaction,
+                indication = null
+            ) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 val next = !torchOn
                 if (SafeIntents.toggleTorch(context, next)) torchOn = next
@@ -970,14 +1011,21 @@ private fun TorchPillWidget() {
             .padding(horizontal = 10.dp)
     ) {
         val compact = maxWidth < 115.dp
-        val fg = if (torchOn) c.onRed else c.onSurface
         if (compact) {
-            Icon(
-                imageVector = if (torchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
-                contentDescription = "Torch",
-                tint = fg,
-                modifier = Modifier.size(24.dp)
-            )
+            AnimatedContent(
+                targetState = torchOn,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                label = "torchIcon"
+            ) { on ->
+                Icon(
+                    imageVector = if (on) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
+                    contentDescription = "Torch",
+                    tint = fg,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
+                )
+            }
         } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -987,16 +1035,24 @@ private fun TorchPillWidget() {
                     imageVector = if (torchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
                     contentDescription = "Torch",
                     tint = fg,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { scaleX = iconScale; scaleY = iconScale }
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (torchOn) "ON" else "Torch",
-                    color = fg,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
+                AnimatedContent(
+                    targetState = torchOn,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                    label = "torchLabel"
+                ) { on ->
+                    Text(
+                        text = if (on) "ON" else "Torch",
+                        color = fg,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -1011,14 +1067,22 @@ private fun QuickTileWidget(
 ) {
     val c = NothingTheme.colors
     val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 480f),
+        label = "quickTileScale"
+    )
     Column(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
             .background(TileBg)
-            .clickable { onClick(context) }
+            .clickable(interactionSource = interaction, indication = null) { onClick(context) }
     ) {
         Icon(icon, label, tint = c.onSurface, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(2.dp))
@@ -1048,14 +1112,27 @@ private fun SoundModeWidget() {
         AudioManager.RINGER_MODE_VIBRATE -> Triple(Icons.Default.Vibration, "VIB", false)
         else -> Triple(Icons.Default.NotificationsActive, "RING", false)
     }
+    val bg by animateColorAsState(
+        targetValue = if (isSilent) NothingPalette.Red else TileBg,
+        animationSpec = tween(220),
+        label = "soundBg"
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 480f),
+        label = "soundScale"
+    )
     Column(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .background(if (isSilent) NothingPalette.Red else TileBg)
-            .clickable { SafeIntents.openSoundSettings(context) }
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null) { SafeIntents.openSoundSettings(context) }
     ) {
         Icon(icon, label, tint = c.onSurface, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(2.dp))

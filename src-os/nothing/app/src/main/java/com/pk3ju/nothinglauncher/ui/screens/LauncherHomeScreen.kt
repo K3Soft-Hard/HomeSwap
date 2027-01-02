@@ -220,6 +220,7 @@ fun LauncherHomeScreen(
     }
     LaunchedEffect(Unit) {
         EssentialSpaceRepository.ensureLoaded(context)
+        DeviceMediaCache.getOrLoad(context, limit = 32)
     }
 
     var wallpaperBitmap by remember(settings.customWallpaperPath) { mutableStateOf<Bitmap?>(null) }
@@ -1849,6 +1850,9 @@ private fun LauncherWallpaperLayer(
 ) {
     val stripeWidthDp = 14f
     val oddStripesShape = remember(stripeWidthDp) { flutedOddStripesShape(stripeWidthDp) }
+    val sysBitmap = if (preset == LauncherPrefs.WALLPAPER_SYSTEM && (atmosphere || glass)) {
+        rememberSystemWallpaperBitmap(atmosphere || glass)
+    } else null
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Base layer: sharp (or full-brightness Atmosphere blur — NO darkening)
@@ -1856,6 +1860,7 @@ private fun LauncherWallpaperLayer(
             preset = preset,
             isLight = isLight,
             customBitmap = customBitmap,
+            systemBitmap = sysBitmap,
             dimAlpha = dimAlpha,
             blurDp = if (atmosphere) 28f else 0f,
             wallpaperScale = wallpaperScale,
@@ -1874,6 +1879,7 @@ private fun LauncherWallpaperLayer(
                     preset = preset,
                     isLight = isLight,
                     customBitmap = customBitmap,
+                    systemBitmap = sysBitmap,
                     dimAlpha = dimAlpha,
                     blurDp = if (atmosphere) 32f else 12f,
                     wallpaperScale = wallpaperScale,
@@ -1907,6 +1913,7 @@ private fun LauncherWallpaperContent(
     preset: String,
     isLight: Boolean,
     customBitmap: Bitmap?,
+    systemBitmap: Bitmap? = null,
     dimAlpha: Float,
     blurDp: Float,
     wallpaperScale: Float = 1f,
@@ -1920,23 +1927,26 @@ private fun LauncherWallpaperContent(
     ) {
         when {
             preset == LauncherPrefs.WALLPAPER_SYSTEM -> {
+                if (systemBitmap != null && blurDp > 0f) {
+                    CroppableWallpaperImage(
+                        bitmap = systemBitmap,
+                        blurDp = blurDp,
+                        wallpaperScale = 1f,
+                        wallpaperOffsetX = 0f,
+                        wallpaperOffsetY = 0f
+                    )
+                }
                 if (dimAlpha > 0f) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
                 }
             }
             preset == LauncherPrefs.WALLPAPER_CUSTOM && customBitmap != null -> {
-                Image(
-                    bitmap = customBitmap.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = wallpaperScale
-                            scaleY = wallpaperScale
-                            translationX = wallpaperOffsetX * size.width
-                            translationY = wallpaperOffsetY * size.height
-                        }
+                CroppableWallpaperImage(
+                    bitmap = customBitmap,
+                    blurDp = blurDp,
+                    wallpaperScale = wallpaperScale,
+                    wallpaperOffsetX = wallpaperOffsetX,
+                    wallpaperOffsetY = wallpaperOffsetY
                 )
                 if (dimAlpha > 0f) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))

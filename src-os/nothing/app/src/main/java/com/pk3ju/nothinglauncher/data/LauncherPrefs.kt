@@ -864,8 +864,13 @@ class LauncherPrefs(context: Context) {
 
     fun addToDock(packageName: String) = update { state ->
         if (packageName.isBlank() || packageName in state.dockPackages) return@update state
-        val next = (state.dockPackages + packageName).distinct().take(state.dockSlots.coerceIn(4, 6))
-        state.copy(dockPackages = next)
+        val maxSlots = state.dockSlots.coerceIn(4, 6)
+        val next = if (state.dockPackages.size < maxSlots) {
+            state.dockPackages + packageName
+        } else {
+            state.dockPackages.dropLast(1) + packageName
+        }
+        state.copy(dockPackages = next.distinct().take(maxSlots))
     }
 
     fun removeFromDock(packageName: String) = update { state ->

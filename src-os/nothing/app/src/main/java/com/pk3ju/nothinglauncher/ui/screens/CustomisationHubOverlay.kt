@@ -113,7 +113,21 @@ private fun mediaPermissionName(): String =
 private fun hasMediaPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, mediaPermissionName()) == PackageManager.PERMISSION_GRANTED
 
-private suspend fun loadDeviceMediaPhotos(context: Context, limit: Int = 18): List<DevicePhotoThumb> =
+object DeviceMediaCache {
+    @Volatile
+    var cachedPhotos: List<DevicePhotoThumb>? = null
+
+    suspend fun getOrLoad(context: Context, limit: Int = 32, forceRefresh: Boolean = false): List<DevicePhotoThumb> {
+        if (!hasMediaPermission(context)) return emptyList()
+        val existing = cachedPhotos
+        if (!forceRefresh && existing != null) return existing
+        val loaded = loadDeviceMediaPhotos(context, limit = limit)
+        cachedPhotos = loaded
+        return loaded
+    }
+}
+
+private suspend fun loadDeviceMediaPhotos(context: Context, limit: Int = 32): List<DevicePhotoThumb> =
     withContext(Dispatchers.IO) {
         if (!hasMediaPermission(context)) return@withContext emptyList()
         val out = mutableListOf<DevicePhotoThumb>()
@@ -190,17 +204,17 @@ fun CustomisationHubOverlay(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sysBitmap = rememberSystemWallpaperBitmap()
+    var mediaGranted by remember { mutableStateOf(hasMediaPermission(context)) }
+    val sysBitmap = rememberSystemWallpaperBitmap(mediaGranted)
 
     var showMoreWallpapers by remember { mutableStateOf(false) }
     var showIconPackSelector by remember { mutableStateOf(false) }
-    var mediaGranted by remember { mutableStateOf(hasMediaPermission(context)) }
     var mediaReloadNonce by remember { mutableIntStateOf(0) }
-    var devicePhotos by remember { mutableStateOf<List<DevicePhotoThumb>>(emptyList()) }
+    var devicePhotos by remember { mutableStateOf(DeviceMediaCache.cachedPhotos.orEmpty()) }
 
     LaunchedEffect(mediaGranted, mediaReloadNonce) {
         if (mediaGranted) {
-            devicePhotos = loadDeviceMediaPhotos(context, limit = 16)
+            devicePhotos = DeviceMediaCache.getOrLoad(context, limit = 32, forceRefresh = mediaReloadNonce > 0)
         }
     }
 
@@ -1100,13 +1114,10 @@ private fun BuiltInPresetThumbnail(
         }
         presetKey == LauncherPrefs.WALLPAPER_SYSTEM -> {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xFF1F242D), Color(0xFF14171D))))
-            ) {
-                Text("SYS", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp, fontFamily = NothingDotFont)
-            }
+            )
         }
         else -> {
             Box(modifier = Modifier.fillMaxSize().background(Color(0xFF050507)))
