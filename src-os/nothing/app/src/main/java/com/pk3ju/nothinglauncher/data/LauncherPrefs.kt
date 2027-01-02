@@ -45,6 +45,9 @@ data class LauncherSettings(
     val searchBarMode: String = LauncherPrefs.SEARCH_MODE_APP,
     val wallpaperPreset: String = LauncherPrefs.WALLPAPER_GLASS,
     val customWallpaperPath: String? = null,
+    val wallpaperScale: Float = 1f,
+    val wallpaperOffsetX: Float = 0f,
+    val wallpaperOffsetY: Float = 0f,
     val wallpaperDimAlpha: Float = 0.25f,
     val pageCount: Int = 2,
     val mainPage: Int = 0,
@@ -159,6 +162,9 @@ class LauncherPrefs(context: Context) {
             drawerGridMode = prefs.getBoolean(KEY_DRAWER_GRID, true),
             wallpaperPreset = prefs.getString(KEY_WALLPAPER_PRESET, WALLPAPER_GLASS) ?: WALLPAPER_GLASS,
             customWallpaperPath = prefs.getString(KEY_WALLPAPER_PATH, null),
+            wallpaperScale = prefs.getFloat(KEY_WALLPAPER_SCALE, 1f).coerceIn(1f, 3.5f),
+            wallpaperOffsetX = prefs.getFloat(KEY_WALLPAPER_OFFSET_X, 0f),
+            wallpaperOffsetY = prefs.getFloat(KEY_WALLPAPER_OFFSET_Y, 0f),
             wallpaperDimAlpha = prefs.getFloat(KEY_WALLPAPER_DIM, 0.25f).coerceIn(0f, 0.8f),
             pageCount = pageCount,
             mainPage = mainPage,
@@ -239,6 +245,9 @@ class LauncherPrefs(context: Context) {
             .putBoolean(KEY_DRAWER_GRID, updated.drawerGridMode)
             .putString(KEY_WALLPAPER_PRESET, updated.wallpaperPreset)
             .putString(KEY_WALLPAPER_PATH, updated.customWallpaperPath)
+            .putFloat(KEY_WALLPAPER_SCALE, updated.wallpaperScale)
+            .putFloat(KEY_WALLPAPER_OFFSET_X, updated.wallpaperOffsetX)
+            .putFloat(KEY_WALLPAPER_OFFSET_Y, updated.wallpaperOffsetY)
             .putFloat(KEY_WALLPAPER_DIM, updated.wallpaperDimAlpha)
             .putInt(KEY_PAGE_COUNT, updated.pageCount)
             .putInt(KEY_MAIN_PAGE, updated.mainPage)
@@ -838,11 +847,29 @@ class LauncherPrefs(context: Context) {
         state.copy(homeItems = updated)
     }
 
+    fun setWallpaperTransform(scale: Float, offsetX: Float, offsetY: Float) = update {
+        it.copy(
+            wallpaperScale = scale.coerceIn(1f, 3.5f),
+            wallpaperOffsetX = offsetX.coerceIn(-1f, 1f),
+            wallpaperOffsetY = offsetY.coerceIn(-1f, 1f)
+        )
+    }
+
     fun replaceDockApp(slotIndex: Int, packageName: String) = update { state ->
         val list = state.dockPackages.toMutableList()
         while (list.size <= slotIndex) list.add("")
         list[slotIndex] = packageName
         state.copy(dockPackages = list.filter { it.isNotBlank() }.distinct().take(6))
+    }
+
+    fun addToDock(packageName: String) = update { state ->
+        if (packageName.isBlank() || packageName in state.dockPackages) return@update state
+        val next = (state.dockPackages + packageName).distinct().take(state.dockSlots.coerceIn(4, 6))
+        state.copy(dockPackages = next)
+    }
+
+    fun removeFromDock(packageName: String) = update { state ->
+        state.copy(dockPackages = state.dockPackages.filterNot { it == packageName })
     }
 
     fun seedDefaultLayoutIfNeeded(defaultPackages: List<String>) {
@@ -921,20 +948,16 @@ class LauncherPrefs(context: Context) {
         const val QS_TRIGGER_SWIPE = "SWIPE"
         const val QS_CORNER_TOP_RIGHT = "TOP_RIGHT"
         const val QS_CORNER_TOP_LEFT = "TOP_LEFT"
-        val DEFAULT_QS_TILES = listOf("WIFI", "BLUETOOTH", "FLASHLIGHT", "SOUND_DND", "DISPLAY", "LAUNCHER_SETTINGS")
+        val DEFAULT_QS_TILES = listOf("FLASHLIGHT", "DICE", "COIN", "STOPWATCH", "POMODORO", "BREATHE", "DARK_MODE", "MUTE_MEDIA")
         val DEFAULT_QS_ITEMS = listOf(
-            QuickPanelItem("qs_wifi", "WIFI", col = 0, row = 0, colSpan = 2, rowSpan = 1),
-            QuickPanelItem("qs_data", "MOBILE_DATA", col = 0, row = 1, colSpan = 2, rowSpan = 1),
-            QuickPanelItem("qs_bt", "BLUETOOTH", col = 2, row = 0, colSpan = 2, rowSpan = 2),
-            QuickPanelItem("qs_vol", "VOLUME_SLIDER", col = 0, row = 2, colSpan = 4, rowSpan = 1),
-            QuickPanelItem("qs_rot", "ROTATION", col = 0, row = 3, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_air", "AIRPLANE", col = 1, row = 3, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_hot", "HOTSPOT", col = 2, row = 3, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_torch", "FLASHLIGHT", col = 3, row = 3, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_dice", "DICE", col = 0, row = 4, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_dark", "DARK_MODE", col = 1, row = 4, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_cast", "CAST", col = 2, row = 4, colSpan = 1, rowSpan = 1),
-            QuickPanelItem("qs_lset", "LAUNCHER_SETTINGS", col = 3, row = 4, colSpan = 1, rowSpan = 1)
+            QuickPanelItem("qs_torch", "FLASHLIGHT", col = 0, row = 0, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_dice", "DICE", col = 1, row = 0, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_coin", "COIN", col = 2, row = 0, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_mute", "MUTE_MEDIA", col = 3, row = 0, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_sw", "STOPWATCH", col = 0, row = 1, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_pomo", "POMODORO", col = 1, row = 1, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_breathe", "BREATHE", col = 2, row = 1, colSpan = 1, rowSpan = 1),
+            QuickPanelItem("qs_dark", "DARK_MODE", col = 3, row = 1, colSpan = 1, rowSpan = 1)
         )
 
         private fun encodeQuickPanelItems(items: List<QuickPanelItem>): String {
@@ -1071,6 +1094,9 @@ class LauncherPrefs(context: Context) {
         private const val KEY_APP_USAGE_COUNTS = "app_usage_counts"
         private const val KEY_WALLPAPER_PRESET = "wallpaper_preset"
         private const val KEY_WALLPAPER_PATH = "wallpaper_path"
+        private const val KEY_WALLPAPER_SCALE = "wallpaper_scale"
+        private const val KEY_WALLPAPER_OFFSET_X = "wallpaper_offset_x"
+        private const val KEY_WALLPAPER_OFFSET_Y = "wallpaper_offset_y"
         private const val KEY_WALLPAPER_DIM = "wallpaper_dim"
         private const val KEY_PAGE_COUNT = "page_count_v3"
         private const val KEY_MAIN_PAGE = "main_page_v3"

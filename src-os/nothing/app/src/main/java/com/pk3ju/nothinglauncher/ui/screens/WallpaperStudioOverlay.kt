@@ -1,12 +1,16 @@
 package com.pk3ju.nothinglauncher.ui.screens
 
+import android.app.WallpaperManager
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,21 +35,27 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,13 +65,49 @@ import com.pk3ju.nothinglauncher.ui.theme.NothingDotFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingPalette
 import com.pk3ju.nothinglauncher.ui.theme.NothingSansFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Authentic Nothing OS "Set wallpaper on" screen (Home screen only — no Lock screen option).
+ * Safely loads the current system wallpaper drawable into a downscaled Bitmap (returns null if permission missing).
+ */
+@Composable
+fun rememberSystemWallpaperBitmap(): Bitmap? {
+    val context = LocalContext.current
+    var bmp by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(context) {
+        bmp = withContext(Dispatchers.IO) {
+            loadSystemWallpaperSafely(context)
+        }
+    }
+    return bmp
+}
+
+private fun loadSystemWallpaperSafely(context: Context): Bitmap? {
+    return try {
+        val wm = WallpaperManager.getInstance(context)
+        val drawable = wm.drawable ?: return null
+        val w = drawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(720) ?: 540
+        val h = drawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(1280) ?: 960
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = AndroidCanvas(out)
+        drawable.setBounds(0, 0, w, h)
+        drawable.draw(c)
+        out
+    } catch (_: SecurityException) {
+        null
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/**
+ * Authentic Nothing OS "Set wallpaper on" / Adjust screen (Home screen only — no Lock screen option):
  * - Single centered "Home screen" live preview card with crisp 2dp white outline border.
- * - Two circular toggles below: "Atmosphere" (wave icon) and "Glass" (flower/prism icon).
+ * - Supports pinch-to-zoom and drag/pan gestures for framing custom picked pictures.
+ * - Two circular toggles below: "Atmosphere" (strong full-brightness blur) and "Glass" (soft subtle liquid glass).
  */
 @Composable
 fun WallpaperStudioOverlay(
@@ -73,7 +119,12 @@ fun WallpaperStudioOverlay(
     onBack: () -> Unit
 ) {
     val colors = NothingTheme.colors
+    val sysBitmap = rememberSystemWallpaperBitmap()
     BackHandler(onBack = onBack)
+
+    var scale by remember(settings.wallpaperScale) { mutableFloatStateOf(settings.wallpaperScale) }
+    var offX by remember(settings.wallpaperOffsetX) { mutableFloatStateOf(settings.wallpaperOffsetX) }
+    var offY by remember(settings.wallpaperOffsetY) { mutableFloatStateOf(settings.wallpaperOffsetY) }
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -124,23 +175,40 @@ fun WallpaperStudioOverlay(
                 )
             }
 
-            Spacer(Modifier.weight(0.55f))
+            Spacer(Modifier.weight(0.45f))
 
-            // Single centered "Home screen" preview card with crisp 2dp white outline border
+            // Single centered "Home screen" preview card with pinch-to-zoom & drag/pan framing
             Box(
                 modifier = Modifier
                     .width(214.dp)
                     .aspectRatio(0.47f)
                     .clip(RoundedCornerShape(28.dp))
                     .border(2.dp, colors.onSurface, RoundedCornerShape(28.dp))
-                    .clickable(onClick = onPickCustomPhoto)
+                    .pointerInput(settings.wallpaperPreset) {
+                        if (settings.wallpaperPreset == LauncherPrefs.WALLPAPER_CUSTOM) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                val nextScale = (scale * zoom).coerceIn(1f, 3.5f)
+                                val maxPan = (nextScale - 1f) * 0.45f + 0.25f
+                                val nextX = (offX + pan.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(-maxPan, maxPan)
+                                val nextY = (offY + pan.y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(-maxPan, maxPan)
+                                scale = nextScale
+                                offX = nextX
+                                offY = nextY
+                                prefs.setWallpaperTransform(nextScale, nextX, nextY)
+                            }
+                        }
+                    }
             ) {
                 HomeWallpaperPreviewBackdrop(
                     preset = settings.wallpaperPreset,
                     isLight = settings.isLightTheme,
                     customBitmap = customBitmap,
+                    systemBitmap = sysBitmap,
                     atmosphere = settings.wallpaperAtmosphere,
-                    glass = settings.wallpaperGlass
+                    glass = settings.wallpaperGlass,
+                    wallpaperScale = scale,
+                    wallpaperOffsetX = offX,
+                    wallpaperOffsetY = offY
                 )
 
                 // Miniature Nothing OS home screen layout wireframe overlay
@@ -150,7 +218,7 @@ fun WallpaperStudioOverlay(
                         .fillMaxSize()
                         .padding(14.dp)
                 ) {
-                    // Top widgets row (Clock circle + Weather/Rec pills)
+                    // Top widgets row
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -222,18 +290,21 @@ fun WallpaperStudioOverlay(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                text = "Home screen",
-                color = colors.onSurface,
-                fontSize = 14.sp,
-                fontFamily = NothingSansFont,
-                fontWeight = FontWeight.Normal
+                text = if (settings.wallpaperPreset == LauncherPrefs.WALLPAPER_CUSTOM) {
+                    "Pinch or drag to frame"
+                } else {
+                    "Home screen"
+                },
+                color = colors.muted,
+                fontSize = 12.sp,
+                fontFamily = NothingSansFont
             )
 
-            Spacer(Modifier.weight(0.65f))
+            Spacer(Modifier.weight(0.55f))
 
-            // 2 circular icon toggles: Atmosphere (wave) & Glass (flower/prism)
+            // 2 circular icon toggles: Atmosphere (full-brightness blur) & Glass (soft liquid glass)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(56.dp),
                 verticalAlignment = Alignment.Top,
@@ -272,9 +343,14 @@ fun WallpaperStudioOverlay(
                 )
                 WallpaperSourceChip(
                     icon = Icons.Default.Tune,
-                    label = if (settings.wallpaperPreset == LauncherPrefs.WALLPAPER_SYSTEM) "System" else "Use system",
-                    selected = settings.wallpaperPreset == LauncherPrefs.WALLPAPER_SYSTEM,
-                    onClick = { prefs.setWallpaperPreset(LauncherPrefs.WALLPAPER_SYSTEM) },
+                    label = "Reset frame",
+                    selected = false,
+                    onClick = {
+                        scale = 1f
+                        offX = 0f
+                        offY = 0f
+                        prefs.setWallpaperTransform(1f, 0f, 0f)
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 WallpaperSourceChip(
@@ -421,37 +497,29 @@ fun HomeWallpaperPreviewBackdrop(
     isLight: Boolean,
     customBitmap: Bitmap?,
     atmosphere: Boolean,
-    glass: Boolean
+    glass: Boolean,
+    systemBitmap: Bitmap? = null,
+    wallpaperScale: Float = 1f,
+    wallpaperOffsetX: Float = 0f,
+    wallpaperOffsetY: Float = 0f
 ) {
     val stripeWidthDp = 10f
     val oddStripesShape = remember(stripeWidthDp) { flutedOddStripesShape(stripeWidthDp) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Base layer: sharp (or Atmosphere-blurred)
+        // Base layer: sharp (or full-brightness Atmosphere blur — NO darkening)
         PreviewWallpaperContent(
             preset = preset,
             isLight = isLight,
             customBitmap = customBitmap,
-            blurDp = if (atmosphere) 24f else 0f
+            systemBitmap = systemBitmap,
+            blurDp = if (atmosphere) 28f else 0f,
+            wallpaperScale = wallpaperScale,
+            wallpaperOffsetX = wallpaperOffsetX,
+            wallpaperOffsetY = wallpaperOffsetY
         )
 
-        if (atmosphere) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF102033).copy(alpha = 0.25f),
-                                Color.Black.copy(alpha = 0.32f),
-                                Color(0xFF0A1220).copy(alpha = 0.38f)
-                            )
-                        )
-                    )
-            )
-        }
-
-        // Glass layer: ONLY odd stripes are blurred + cool blue-tinted + 1dp boundary highlight; even stripes stay sharp
+        // Glass layer: alternating vertical fluted-glass stripes styled like soft, subtle liquid glass
         if (glass) {
             Box(
                 modifier = Modifier
@@ -462,7 +530,11 @@ fun HomeWallpaperPreviewBackdrop(
                     preset = preset,
                     isLight = isLight,
                     customBitmap = customBitmap,
-                    blurDp = if (atmosphere) 30f else 20f
+                    systemBitmap = systemBitmap,
+                    blurDp = if (atmosphere) 32f else 12f,
+                    wallpaperScale = wallpaperScale,
+                    wallpaperOffsetX = wallpaperOffsetX,
+                    wallpaperOffsetY = wallpaperOffsetY
                 )
                 Box(
                     modifier = Modifier
@@ -470,9 +542,9 @@ fun HomeWallpaperPreviewBackdrop(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0xFF1E4B7A).copy(alpha = 0.26f),
-                                    Color(0xFF336BA3).copy(alpha = 0.20f),
-                                    Color(0xFF0F2640).copy(alpha = 0.28f)
+                                    Color.White.copy(alpha = 0.09f),
+                                    Color.White.copy(alpha = 0.03f),
+                                    Color.White.copy(alpha = 0.07f)
                                 )
                             )
                         )
@@ -491,43 +563,85 @@ private fun PreviewWallpaperContent(
     preset: String,
     isLight: Boolean,
     customBitmap: Bitmap?,
-    blurDp: Float
+    systemBitmap: Bitmap?,
+    blurDp: Float,
+    wallpaperScale: Float,
+    wallpaperOffsetX: Float,
+    wallpaperOffsetY: Float
 ) {
     val mod = Modifier
         .fillMaxSize()
         .then(if (blurDp > 0f) Modifier.blur(blurDp.dp) else Modifier)
 
-    if (preset == LauncherPrefs.WALLPAPER_CUSTOM && customBitmap != null) {
-        Image(
-            bitmap = customBitmap.asImageBitmap(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = mod
-        )
-    } else {
-        Canvas(modifier = mod) {
-            if (isLight) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFFF3F4F8), Color(0xFFDDE1EC), Color(0xFFECEEF4))))
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFFFFFFF), Color(0xFFC9D4EA), Color.Transparent),
-                        center = Offset(size.width * 0.65f, size.height * 0.35f),
-                        radius = size.minDimension * 0.7f
-                    ),
-                    radius = size.minDimension * 0.7f,
-                    center = Offset(size.width * 0.65f, size.height * 0.35f)
-                )
-            } else {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1420), Color(0xFF1D2D44), Color(0xFF090D14))))
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF3E6396), Color(0xFF1B2B42), Color.Transparent),
-                        center = Offset(size.width * 0.64f, size.height * 0.36f),
-                        radius = size.minDimension * 0.72f
-                    ),
-                    radius = size.minDimension * 0.72f,
-                    center = Offset(size.width * 0.64f, size.height * 0.36f)
-                )
+    when {
+        preset == LauncherPrefs.WALLPAPER_CUSTOM && customBitmap != null -> {
+            Image(
+                bitmap = customBitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = mod.graphicsLayer {
+                    scaleX = wallpaperScale
+                    scaleY = wallpaperScale
+                    translationX = wallpaperOffsetX * size.width
+                    translationY = wallpaperOffsetY * size.height
+                }
+            )
+        }
+        preset == LauncherPrefs.WALLPAPER_SYSTEM && systemBitmap != null -> {
+            Image(
+                bitmap = systemBitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = mod
+            )
+        }
+        else -> {
+            Canvas(modifier = mod) {
+                when (preset) {
+                    LauncherPrefs.WALLPAPER_OLED -> drawRect(Color(0xFF000000))
+                    LauncherPrefs.WALLPAPER_DOTS -> {
+                        drawRect(if (isLight) Color(0xFFF3F4F8) else Color(0xFF0D0D10))
+                        val step = 12.dp.toPx()
+                        var y = step
+                        while (y < size.height) {
+                            var x = step
+                            while (x < size.width) {
+                                drawCircle(
+                                    (if (isLight) Color.Black else Color.White).copy(alpha = 0.18f),
+                                    1.2.dp.toPx(),
+                                    Offset(x, y)
+                                )
+                                x += step
+                            }
+                            y += step
+                        }
+                    }
+                    else -> {
+                        if (isLight) {
+                            drawRect(Brush.verticalGradient(listOf(Color(0xFFF3F4F8), Color(0xFFDDE1EC), Color(0xFFECEEF4))))
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFC9D4EA), Color.Transparent),
+                                    center = Offset(size.width * 0.65f, size.height * 0.35f),
+                                    radius = size.minDimension * 0.7f
+                                ),
+                                radius = size.minDimension * 0.7f,
+                                center = Offset(size.width * 0.65f, size.height * 0.35f)
+                            )
+                        } else {
+                            drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1420), Color(0xFF1D2D44), Color(0xFF090D14))))
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color(0xFF3E6396), Color(0xFF1B2B42), Color.Transparent),
+                                    center = Offset(size.width * 0.64f, size.height * 0.36f),
+                                    radius = size.minDimension * 0.72f
+                                ),
+                                radius = size.minDimension * 0.72f,
+                                center = Offset(size.width * 0.64f, size.height * 0.36f)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -556,21 +670,21 @@ fun FlutedGlassStripeHighlights(
 ) {
     Canvas(modifier = modifier) {
         val stripePx = (stripeWidthDp * (size.width / 360f).coerceAtLeast(1f)).coerceAtLeast(14f)
-        val lineW = 1.dp.toPx()
+        val lineW = 0.75.dp.toPx()
         var x = 0f
         var idx = 0
         while (x < size.width) {
             val endX = (x + stripePx).coerceAtMost(size.width)
             if (idx % 2 == 1) {
-                // Crisp 1dp highlight along the odd-stripe boundary
+                // Soft liquid-glass refraction highlight along stripe edge
                 drawLine(
-                    color = Color.White.copy(alpha = 0.28f),
+                    color = Color.White.copy(alpha = 0.18f),
                     start = Offset(x, 0f),
                     end = Offset(x, size.height),
                     strokeWidth = lineW
                 )
                 drawLine(
-                    color = Color.Black.copy(alpha = 0.22f),
+                    color = Color.Black.copy(alpha = 0.12f),
                     start = Offset(endX, 0f),
                     end = Offset(endX, size.height),
                     strokeWidth = lineW

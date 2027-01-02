@@ -109,6 +109,7 @@ fun AppDrawerOverlay(
     onToggleSortMode: (String) -> Unit,
     onLaunchPackage: (String) -> Unit,
     onAddToHome: (String) -> Unit,
+    onToggleDock: (pkg: String, currentlyInDock: Boolean) -> Unit = { _, _ -> },
     onPickApp: (String) -> Unit,
     onHeaderDragDelta: (Float) -> Unit,
     onHeaderDragEnd: (velocityY: Float) -> Unit,
@@ -452,7 +453,8 @@ fun AppDrawerOverlay(
                                 },
                                 onLongClick = {
                                     if (pickModeLabel == null) selectedApp = app
-                                }
+                                },
+                                modifier = Modifier.animateItem()
                             )
                         }
                     }
@@ -471,6 +473,7 @@ fun AppDrawerOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .animateItem()
                                     .clip(RoundedCornerShape(16.dp))
                                     .combinedClickable(
                                         onClick = {
@@ -601,11 +604,20 @@ fun AppDrawerOverlay(
 
     selectedApp?.let { app ->
         val isBuiltIn = AppRepository.isBuiltIn(app.packageName)
+        val inDock = app.packageName in settings.dockPackages
+        val canAddToDock = settings.dockPackages.size < settings.dockSlots
         DrawerAppActionsDialog(
             app = app,
             isBuiltIn = isBuiltIn,
+            inDock = inDock,
+            canAddToDock = canAddToDock,
             onAddToHome = {
                 onAddToHome(app.packageName)
+                selectedApp = null
+                closeCleanly()
+            },
+            onToggleDock = {
+                onToggleDock(app.packageName, inDock)
                 selectedApp = null
                 closeCleanly()
             },
@@ -683,7 +695,10 @@ fun AppDrawerOverlay(
 private fun DrawerAppActionsDialog(
     app: AppInfo,
     isBuiltIn: Boolean,
+    inDock: Boolean,
+    canAddToDock: Boolean,
     onAddToHome: () -> Unit,
+    onToggleDock: () -> Unit,
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit,
     onDismiss: () -> Unit
@@ -711,6 +726,16 @@ private fun DrawerAppActionsDialog(
                 HorizontalDivider(color = colors.hairline)
                 TextButton(onClick = onAddToHome, modifier = Modifier.fillMaxWidth()) {
                     Text("Add to home screen", color = colors.onSurface, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
+                }
+                if (inDock || canAddToDock) {
+                    TextButton(onClick = onToggleDock, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = if (inDock) "Remove from dock" else "Add to dock",
+                            color = colors.onSurface,
+                            fontFamily = NothingSansFont,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
                 if (!isBuiltIn) {
                     TextButton(onClick = onAppInfo, modifier = Modifier.fillMaxWidth()) {

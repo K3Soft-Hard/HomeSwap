@@ -130,13 +130,15 @@ fun NothingFolderTile(
                 .then(if (interactive) Modifier.clickable { onClick() } else Modifier)
                 .padding(8.dp)
         ) {
-            val previewApps = apps.take(9)
+            val isVerticalStrip = folder.colSpan == 1 && folder.rowSpan >= 2
+            val isHorizontalStrip = folder.rowSpan == 1 && folder.colSpan >= 2
+            val previewApps = if (isVerticalStrip) apps.take(3) else if (isHorizontalStrip) apps.take(4) else apps.take(9)
             val effectiveCount = previewApps.size.coerceAtLeast(1)
 
             val cols = when {
+                isVerticalStrip -> 1
+                isHorizontalStrip -> effectiveCount.coerceAtMost(4)
                 effectiveCount == 1 -> 1
-                effectiveCount == 2 -> 2
-                folder.rowSpan == 1 && folder.colSpan >= 2 -> effectiveCount.coerceAtMost(4)
                 effectiveCount <= 4 -> 2
                 else -> 3
             }

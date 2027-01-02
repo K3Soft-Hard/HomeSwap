@@ -38,6 +38,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -188,21 +189,12 @@ enum class QuickSettingTile(
     val defaultColSpan: Int = 1,
     val defaultRowSpan: Int = 1
 ) {
-    VOLUME_SLIDER("VOLUME_SLIDER", "Volume", "Media slider", Icons.AutoMirrored.Filled.VolumeUp, 4, 1),
-    BRIGHTNESS_SLIDER("BRIGHTNESS_SLIDER", "Brightness", "Screen slider", Icons.Default.Brightness6, 4, 1),
-    WIFI("WIFI", "Wi-Fi", "Network", Icons.Default.Wifi, 2, 1),
-    BLUETOOTH("BLUETOOTH", "Bluetooth", "Devices", Icons.Default.Bluetooth, 2, 2),
-    MOBILE_DATA("MOBILE_DATA", "Mobile Data", "Cellular", Icons.Default.SignalCellularAlt, 2, 1),
-    AIRPLANE("AIRPLANE", "Airplane", "Flight mode", Icons.Default.AirplanemodeActive),
-    HOTSPOT("HOTSPOT", "Hotspot", "Tethering", Icons.Default.WifiTethering),
-    NFC("NFC", "NFC", "Tap & pay", Icons.Default.Nfc),
     FLASHLIGHT("FLASHLIGHT", "Flashlight", "Torch", Icons.Default.FlashlightOn),
 
     // Functional Nothing OS tiles
     QUICK_NOTE("QUICK_NOTE", "Quick Note", "Tap to edit", Icons.Default.EditNote, 2, 1),
     ESSENTIAL_SPACE("ESSENTIAL_SPACE", "Essential Space", "Open Space", Icons.Default.AutoAwesome, 2, 1),
     GLYPH_MATRIX("GLYPH_MATRIX", "Glyph Matrix", "Open Glyph", Icons.Default.Grain),
-    SCREENSHOT_SPACE("SCREENSHOT_SPACE", "Capture Space", "Scan shots", Icons.Default.ImageSearch),
     WEATHER_APP("WEATHER_APP", "Weather", "Forecast", Icons.Default.Cloud),
     DICE("DICE", "Dice", "Roll 1–6", Icons.Default.Casino),
     COIN("COIN", "Coin Flip", "Heads/Tails", Icons.Default.MonetizationOn),
@@ -219,29 +211,7 @@ enum class QuickSettingTile(
     CIRCLE_ICONS("CIRCLE_ICONS", "Circle Icons", "Icon shape", Icons.Default.Apps),
     SHOW_LABELS("SHOW_LABELS", "App Labels", "Home text", Icons.AutoMirrored.Filled.Label),
 
-    // Standard Android Quick Settings tiles (non-developer)
-    SOUND_DND("SOUND_DND", "Sound", "Audio & ring", Icons.Default.Notifications),
-    DND("DND", "Do Not Disturb", "Silence", Icons.Default.NotificationsOff),
-    DISPLAY("DISPLAY", "Display", "Brightness", Icons.Default.Brightness6),
-    ADAPTIVE_BRIGHTNESS("ADAPTIVE_BRIGHTNESS", "Auto Bright", "Screen", Icons.Default.BrightnessAuto),
-    NIGHT_LIGHT("NIGHT_LIGHT", "Night Light", "Eye comfort", Icons.Default.NightlightRound),
-    SCREEN_TIMEOUT("SCREEN_TIMEOUT", "Sleep", "Timeout", Icons.Default.Schedule),
-    LOCATION("LOCATION", "Location", "GPS", Icons.Default.LocationOn),
-    BATTERY("BATTERY", "Battery", "Usage", Icons.Default.BatteryChargingFull),
-    BATTERY_SAVER("BATTERY_SAVER", "Battery Saver", "Power mode", Icons.Default.BatterySaver),
-    DATA_SAVER("DATA_SAVER", "Data Saver", "Usage", Icons.Default.DataSaverOn),
-    STORAGE("STORAGE", "Storage", "Space", Icons.Default.Storage),
-    APPS("APPS", "Apps", "Manage apps", Icons.Default.Apps),
-    NOTIFICATIONS("NOTIFICATIONS", "Notifications", "Alerts", Icons.Default.Notifications),
-    SECURITY("SECURITY", "Security", "Device lock", Icons.Default.Security),
-    PRIVACY("PRIVACY", "Privacy", "Permissions", Icons.Default.Lock),
-    BIOMETRICS("BIOMETRICS", "Biometrics", "Fingerprint", Icons.Default.Fingerprint),
-    ACCESSIBILITY("ACCESSIBILITY", "Accessibility", "Assist", Icons.Default.AccessibilityNew),
-    CAPTIONS("CAPTIONS", "Captions", "Subtitles", Icons.Default.ClosedCaption),
-    DATE_TIME("DATE_TIME", "Date & Time", "Clock sync", Icons.Default.Schedule),
-    LANGUAGES("LANGUAGES", "Languages", "Input", Icons.Default.Language),
-    CAST("CAST", "Cast", "Screen share", Icons.Default.Cast),
-    VPN("VPN", "VPN", "Tunnel", Icons.Default.VpnKey),
+    // Direct app shortcuts
     CAMERA("CAMERA", "Camera", "Quick shot", Icons.Default.CameraAlt),
     ALARM("ALARM", "Alarm", "Clock", Icons.Default.Alarm),
     CALCULATOR("CALCULATOR", "Calculator", "Tools", Icons.Default.Calculate),
@@ -249,7 +219,6 @@ enum class QuickSettingTile(
     CONTACTS("CONTACTS", "Contacts", "People", Icons.Default.Contacts),
     GALLERY("GALLERY", "Gallery", "Photos", Icons.Default.PhotoLibrary),
     FILES("FILES", "Files", "Documents", Icons.Default.Folder),
-    PHONE_SETTINGS("PHONE_SETTINGS", "Phone Settings", "Android", Icons.Default.PhoneAndroid),
     LAUNCHER_SETTINGS("LAUNCHER_SETTINGS", "Launcher", "Nothing OS", Icons.Default.Tune),
     HOMESWAP("HOMESWAP", "HomeSwap", "Switch Home", Icons.Default.SwapHoriz);
 
@@ -750,7 +719,7 @@ fun QuickSettingsOverlay(
                         QuickPanelWidePillTile(
                             icon = Icons.Default.SignalCellularAlt,
                             title = "Mobile data",
-                            subtitle = "5G",
+                            subtitle = "",
                             active = true,
                             onClick = { launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS) },
                             modifier = Modifier.fillMaxWidth()
@@ -771,13 +740,15 @@ fun QuickSettingsOverlay(
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
-                        // Tall vertical Volume slider (music note at bottom)
+                        // Tall vertical Volume slider (music note at bottom; tap music note to mute/unmute)
                         NothingVerticalPillSlider(
                             icon = Icons.Default.MusicNote,
                             contentDescription = "Volume",
                             value = sliderVol,
                             minVal = minVol,
                             maxVal = maxVol,
+                            enabled = volPct > 0,
+                            onIconClick = { toggleMuteMedia() },
                             onValueChange = { next ->
                                 sliderVol = next
                                 val targetVol = next.roundToInt().coerceIn(minVol, maxVol)
@@ -834,16 +805,8 @@ fun QuickSettingsOverlay(
 
                 Spacer(Modifier.height(18.dp))
 
-                // 3. Clean 4-column Circular Toggle Grid (no bulky text labels cluttering the circles)
-                val fixedHeroIds = setOf(
-                    QuickSettingTile.VOLUME_SLIDER.id,
-                    QuickSettingTile.BRIGHTNESS_SLIDER.id,
-                    QuickSettingTile.WIFI.id,
-                    QuickSettingTile.BLUETOOTH.id,
-                    QuickSettingTile.MOBILE_DATA.id,
-                    QuickSettingTile.AIRPLANE.id
-                )
-                val circleItems = items.filter { it.tileId !in fixedHeroIds }
+                // 3. Clean 4-column Circular Toggle Grid (functional/interactive tiles only, rich spring animations)
+                val circleItems = items.filter { QuickSettingTile.fromId(it.tileId) != null }
 
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     circleItems.chunked(4).forEach { rowItems ->
@@ -868,40 +831,51 @@ fun QuickSettingsOverlay(
                                         QuickSettingTile.DICE -> true
                                         else -> false
                                     }
+                                    val popTrigger = when (tile) {
+                                        QuickSettingTile.DICE -> diceRollCount
+                                        QuickSettingTile.COIN -> coinFlipCount
+                                        QuickSettingTile.COUNTER -> counterPopCount
+                                        QuickSettingTile.WATER_TRACKER -> waterPopCount
+                                        QuickSettingTile.MOOD_CHECK -> moodPopCount
+                                        else -> 0
+                                    }
+                                    val tileIcon = if (tile == QuickSettingTile.FLASHLIGHT && !torchOn) {
+                                        Icons.Default.FlashlightOff
+                                    } else {
+                                        tile.icon
+                                    }
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .size(62.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isActive) colors.onSurface else colors.surface)
-                                                .then(
-                                                    if (!isActive && panelSurfaceBorder != Color.Transparent) {
-                                                        Modifier.border(1.dp, panelSurfaceBorder, CircleShape)
-                                                    } else Modifier
-                                                )
-                                                .clickable {
-                                                    if (isEditingTiles) {
-                                                        prefs.setQuickSettingsItems(items.filterNot { it.id == item.id })
-                                                        return@clickable
-                                                    }
+                                        QuickPanelCircleButton(
+                                            tile = tile,
+                                            icon = tileIcon,
+                                            active = isActive,
+                                            isEditMode = isEditingTiles,
+                                            panelSurfaceBorder = panelSurfaceBorder,
+                                            diceValue = diceValue,
+                                            coinHeads = coinHeads,
+                                            popTrigger = popTrigger,
+                                            onRemove = {
+                                                prefs.setQuickSettingsItems(items.filterNot { it.id == item.id })
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            },
+                                            onClick = {
+                                                if (isEditingTiles) {
+                                                    prefs.setQuickSettingsItems(items.filterNot { it.id == item.id })
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                } else {
                                                     when (tile) {
-                                                        QuickSettingTile.WIFI -> launchSettingsAction(Settings.ACTION_WIFI_SETTINGS)
-                                                        QuickSettingTile.BLUETOOTH -> launchSettingsAction(Settings.ACTION_BLUETOOTH_SETTINGS)
-                                                        QuickSettingTile.MOBILE_DATA -> launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS)
-                                                        QuickSettingTile.AIRPLANE -> launchSettingsAction(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
-                                                        QuickSettingTile.HOTSPOT -> launchSettingsAction(Settings.ACTION_WIRELESS_SETTINGS)
-                                                        QuickSettingTile.NFC -> launchSettingsAction(Settings.ACTION_NFC_SETTINGS)
-                                                        QuickSettingTile.FLASHLIGHT -> toggleTorch()
+                                                        QuickSettingTile.FLASHLIGHT -> {
+                                                            toggleTorch()
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        }
                                                         QuickSettingTile.QUICK_NOTE -> {
                                                             onDismiss()
                                                             onEditQuickNote()
                                                         }
-                                                        QuickSettingTile.ESSENTIAL_SPACE,
-                                                        QuickSettingTile.SCREENSHOT_SPACE -> {
+                                                        QuickSettingTile.ESSENTIAL_SPACE -> {
                                                             onDismiss()
                                                             onOpenEssential()
                                                         }
@@ -941,34 +915,12 @@ fun QuickSettingsOverlay(
                                                             counterPopCount++
                                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                         }
-                                                        QuickSettingTile.SOUND_DND,
-                                                        QuickSettingTile.DND -> launchSettingsAction(Settings.ACTION_SOUND_SETTINGS)
                                                         QuickSettingTile.MUTE_MEDIA -> toggleMuteMedia()
-                                                        QuickSettingTile.DISPLAY,
-                                                        QuickSettingTile.ADAPTIVE_BRIGHTNESS,
-                                                        QuickSettingTile.NIGHT_LIGHT,
-                                                        QuickSettingTile.SCREEN_TIMEOUT -> launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
                                                         QuickSettingTile.DARK_MODE -> prefs.setLightTheme(!settings.isLightTheme)
                                                         QuickSettingTile.COLOR_SCHEME -> prefs.setBwColorScheme(!settings.isBwColorScheme)
                                                         QuickSettingTile.ROTATION -> prefs.setAllowLandscape(!settings.allowLandscape)
                                                         QuickSettingTile.CIRCLE_ICONS -> prefs.setCircleIcons(!settings.circleIcons)
                                                         QuickSettingTile.SHOW_LABELS -> prefs.setShowLabels(!settings.showLabels)
-                                                        QuickSettingTile.LOCATION -> launchSettingsAction(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                                                        QuickSettingTile.BATTERY -> launchSettingsAction(Intent.ACTION_POWER_USAGE_SUMMARY)
-                                                        QuickSettingTile.BATTERY_SAVER -> launchSettingsAction(Settings.ACTION_BATTERY_SAVER_SETTINGS)
-                                                        QuickSettingTile.DATA_SAVER -> launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS)
-                                                        QuickSettingTile.STORAGE -> launchSettingsAction(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
-                                                        QuickSettingTile.APPS -> launchSettingsAction(Settings.ACTION_APPLICATION_SETTINGS)
-                                                        QuickSettingTile.NOTIFICATIONS -> launchSettingsAction(Settings.ACTION_SOUND_SETTINGS)
-                                                        QuickSettingTile.SECURITY -> launchSettingsAction(Settings.ACTION_SECURITY_SETTINGS)
-                                                        QuickSettingTile.PRIVACY -> launchSettingsAction(Settings.ACTION_PRIVACY_SETTINGS)
-                                                        QuickSettingTile.BIOMETRICS -> launchSettingsAction(Settings.ACTION_SECURITY_SETTINGS)
-                                                        QuickSettingTile.ACCESSIBILITY,
-                                                        QuickSettingTile.CAPTIONS -> launchSettingsAction(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                                        QuickSettingTile.DATE_TIME -> launchSettingsAction(Settings.ACTION_DATE_SETTINGS)
-                                                        QuickSettingTile.LANGUAGES -> launchSettingsAction(Settings.ACTION_LOCALE_SETTINGS)
-                                                        QuickSettingTile.CAST -> launchSettingsAction(Settings.ACTION_CAST_SETTINGS)
-                                                        QuickSettingTile.VPN -> launchSettingsAction(Settings.ACTION_VPN_SETTINGS)
                                                         QuickSettingTile.CAMERA -> launchSafeIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
                                                         QuickSettingTile.ALARM -> launchSafeIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
                                                         QuickSettingTile.CALCULATOR -> launchSafeIntent(
@@ -985,36 +937,15 @@ fun QuickSettingsOverlay(
                                                             Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
                                                         )
                                                         QuickSettingTile.FILES -> launchSafeIntent(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
-                                                        QuickSettingTile.PHONE_SETTINGS -> launchSettingsAction(Settings.ACTION_SETTINGS)
                                                         QuickSettingTile.LAUNCHER_SETTINGS -> {
                                                             onDismiss()
                                                             onOpenLauncherSettings()
                                                         }
                                                         QuickSettingTile.HOMESWAP -> openHomeSwap()
-                                                        QuickSettingTile.VOLUME_SLIDER,
-                                                        QuickSettingTile.BRIGHTNESS_SLIDER -> {}
                                                     }
                                                 }
-                                        ) {
-                                            Icon(
-                                                imageVector = tile.icon,
-                                                contentDescription = tile.label,
-                                                tint = if (isActive) colors.background else colors.onSurface,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                            if (isEditingTiles) {
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier
-                                                        .align(Alignment.TopEnd)
-                                                        .size(18.dp)
-                                                        .clip(CircleShape)
-                                                        .background(colors.red)
-                                                ) {
-                                                    Icon(Icons.Default.Close, "Remove", tint = colors.onRed, modifier = Modifier.size(11.dp))
-                                                }
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -1835,14 +1766,27 @@ private fun QuickPanelWidePillTile(
     val subTint = if (active) colors.background.copy(alpha = 0.72f) else colors.muted
     val borderCol = if (!active && (colors.surfaceStyle == "lucent" || colors.isLight)) colors.hairline else Color.Transparent
 
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
+        label = "wideTileScale"
+    )
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(60.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(30.dp))
             .background(containerBg)
             .then(if (borderCol != Color.Transparent) Modifier.border(1.dp, borderCol, RoundedCornerShape(30.dp)) else Modifier)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            )
             .padding(horizontal = 16.dp)
     ) {
         Icon(
@@ -1862,15 +1806,172 @@ private fun QuickPanelWidePillTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = subtitle,
-                color = subTint,
-                fontSize = 11.sp,
-                fontFamily = NothingSansFont,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    color = subTint,
+                    fontSize = 11.sp,
+                    fontFamily = NothingSansFont,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun QuickPanelCircleButton(
+    tile: QuickSettingTile,
+    icon: ImageVector,
+    active: Boolean,
+    isEditMode: Boolean,
+    panelSurfaceBorder: Color,
+    diceValue: Int,
+    coinHeads: Boolean,
+    popTrigger: Int,
+    onRemove: () -> Unit,
+    onClick: () -> Unit
+) {
+    val colors = NothingTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f),
+        label = "circlePress"
+    )
+
+    // Dice tumble rotation + spring bounce
+    val diceRotation by animateFloatAsState(
+        targetValue = popTrigger * 360f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 260f),
+        label = "diceSpin"
+    )
+
+    // Coin 3D flip
+    val coinFlipRot by animateFloatAsState(
+        targetValue = popTrigger * 180f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 280f),
+        label = "coinFlip"
+    )
+
+    // Flashlight pulse when active
+    val pulseScale by animateFloatAsState(
+        targetValue = if (tile == QuickSettingTile.FLASHLIGHT && active) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = 360f),
+        label = "torchPulse"
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(66.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(62.dp)
+                .graphicsLayer {
+                    val s = pressScale * pulseScale
+                    scaleX = s
+                    scaleY = s
+                }
+                .clip(CircleShape)
+                .background(if (active) colors.onSurface else colors.surface)
+                .then(
+                    if (!active && panelSurfaceBorder != Color.Transparent) {
+                        Modifier.border(1.dp, panelSurfaceBorder, CircleShape)
+                    } else Modifier
+                )
+                .clickable(
+                    interactionSource = interaction,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    onClick = onClick
+                )
+        ) {
+            val contentTint = if (active) colors.background else colors.onSurface
+            when (tile) {
+                QuickSettingTile.DICE -> {
+                    DiceDotsCanvas(
+                        value = diceValue,
+                        tint = contentTint,
+                        modifier = Modifier
+                            .size(26.dp)
+                            .graphicsLayer { rotationZ = diceRotation }
+                    )
+                }
+                QuickSettingTile.COIN -> {
+                    Text(
+                        text = if (coinHeads) "H" else "T",
+                        color = contentTint,
+                        fontSize = 18.sp,
+                        fontFamily = NothingDotFont,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.graphicsLayer { rotationY = coinFlipRot }
+                    )
+                }
+                else -> {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = tile.label,
+                        tint = contentTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+
+        if (isEditMode) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .zIndex(2f)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(colors.red)
+                    .border(1.5.dp, colors.background, CircleShape)
+                    .clickable(onClick = onRemove)
+            ) {
+                Icon(Icons.Default.Close, "Remove", tint = colors.onRed, modifier = Modifier.size(13.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiceDotsCanvas(
+    value: Int,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val r = (w * 0.11f).coerceAtLeast(2f)
+        val pad = w * 0.24f
+        val left = pad
+        val right = w - pad
+        val top = pad
+        val bottom = h - pad
+        val cx = w / 2f
+        val cy = h / 2f
+
+        drawRoundRect(
+            color = tint.copy(alpha = 0.28f),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+
+        val dots = when (value.coerceIn(1, 6)) {
+            1 -> listOf(Offset(cx, cy))
+            2 -> listOf(Offset(left, top), Offset(right, bottom))
+            3 -> listOf(Offset(left, top), Offset(cx, cy), Offset(right, bottom))
+            4 -> listOf(Offset(left, top), Offset(right, top), Offset(left, bottom), Offset(right, bottom))
+            5 -> listOf(Offset(left, top), Offset(right, top), Offset(cx, cy), Offset(left, bottom), Offset(right, bottom))
+            else -> listOf(Offset(left, top), Offset(right, top), Offset(left, cy), Offset(right, cy), Offset(left, bottom), Offset(right, bottom))
+        }
+        dots.forEach { pos -> drawCircle(color = tint, radius = r, center = pos) }
     }
 }
 
@@ -1923,16 +2024,22 @@ private fun NothingVerticalPillSlider(
                 .fillMaxHeight(fillFrac)
                 .background(if (enabled) colors.onSurface else colors.muted.copy(alpha = 0.55f))
         )
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled && fillFrac > 0.22f) colors.background else colors.onSurface,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp)
-                .size(20.dp)
+                .padding(bottom = 4.dp)
+                .size(40.dp)
+                .clip(CircleShape)
                 .then(if (onIconClick != null) Modifier.clickable(onClick = onIconClick) else Modifier)
-        )
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled && fillFrac > 0.22f) colors.background else colors.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 

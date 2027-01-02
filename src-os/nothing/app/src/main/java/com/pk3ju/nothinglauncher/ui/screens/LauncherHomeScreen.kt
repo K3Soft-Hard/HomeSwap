@@ -478,7 +478,10 @@ fun LauncherHomeScreen(
             customBitmap = wallpaperBitmap,
             dimAlpha = settings.wallpaperDimAlpha,
             atmosphere = settings.wallpaperAtmosphere,
-            glass = settings.wallpaperGlass
+            glass = settings.wallpaperGlass,
+            wallpaperScale = settings.wallpaperScale,
+            wallpaperOffsetX = settings.wallpaperOffsetX,
+            wallpaperOffsetY = settings.wallpaperOffsetY
         )
 
         // Full-Screen Home Column (single clean gesture hierarchy)
@@ -922,6 +925,7 @@ fun LauncherHomeScreen(
                         .padding(top = 2.dp, bottom = 14.dp)
                 ) {
                     // Transparent Floating App Dock (zero background container!)
+                    var dockActionSlotApp by remember { mutableStateOf<Pair<Int, AppInfo>?>(null) }
                     Row(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
@@ -929,22 +933,91 @@ fun LauncherHomeScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp, vertical = 4.dp)
                     ) {
+                        val baseDockDp = if (settings.dockSlots >= 6) 50.dp else if (settings.dockSlots == 5) 54.dp else 58.dp
+                        val dockIconSize = (baseDockDp * settings.dockScale * settings.iconScale).coerceIn(36.dp, 66.dp)
                         dockApps.forEachIndexed { slotIdx, app ->
-                            val baseDockDp = if (settings.dockSlots >= 6) 50.dp else if (settings.dockSlots == 5) 54.dp else 58.dp
                             NothingAppIcon(
                                 app = app,
                                 monochrome = settings.monochromeIcons,
                                 iconStyleMode = settings.iconStyleMode,
                                 circleShape = settings.circleIcons,
                                 showLabel = false,
-                                iconSize = (baseDockDp * settings.dockScale * settings.iconScale).coerceIn(36.dp, 66.dp),
+                                iconSize = dockIconSize,
                                 onClick = { launchAppOrBuiltIn(app.packageName) },
-                                onLongClick = {
-                                    dockReplaceSlot = slotIdx
-                                    openDrawerAnimated()
-                                }
+                                onLongClick = { dockActionSlotApp = slotIdx to app }
                             )
                         }
+                        if (isEditMode && dockApps.size < settings.dockSlots) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(dockIconSize)
+                                    .clip(CircleShape)
+                                    .background(colors.surface.copy(alpha = 0.7f))
+                                    .border(1.dp, colors.hairline, CircleShape)
+                                    .clickable {
+                                        dockReplaceSlot = dockApps.size
+                                        openDrawerAnimated()
+                                    }
+                            ) {
+                                Icon(Icons.Default.Add, "Add to dock", tint = colors.onSurface, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                    }
+
+                    dockActionSlotApp?.let { (slotIdx, dApp) ->
+                        AlertDialog(
+                            onDismissRequest = { dockActionSlotApp = null },
+                            containerColor = colors.surface,
+                            titleContentColor = colors.onSurface,
+                            title = {
+                                Text(
+                                    text = dApp.label,
+                                    fontFamily = NothingSansFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 17.sp
+                                )
+                            },
+                            text = {
+                                Column {
+                                    TextButton(
+                                        onClick = {
+                                            dockActionSlotApp = null
+                                            dockReplaceSlot = slotIdx
+                                            openDrawerAnimated()
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Replace dock app", color = colors.onSurface, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            dockActionSlotApp = null
+                                            prefs.removeFromDock(dApp.packageName)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Remove from dock", color = colors.red, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
+                                    }
+                                    if (!AppRepository.isBuiltIn(dApp.packageName)) {
+                                        TextButton(
+                                            onClick = {
+                                                dockActionSlotApp = null
+                                                SafeIntents.openAppInfo(context, dApp.packageName)
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("App info", color = colors.onSurface, fontFamily = NothingSansFont, modifier = Modifier.fillMaxWidth())
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { dockActionSlotApp = null }) {
+                                    Text("Cancel", color = colors.muted, fontFamily = NothingSansFont)
+                                }
+                            }
+                        )
                     }
 
                     // Dock Search Bar: App search (Nothing magnifying glass pill) or Google search
@@ -1020,6 +1093,9 @@ fun LauncherHomeScreen(
                 onToggleSortMode = prefs::setDrawerSortMode,
                 onLaunchPackage = ::launchAppOrBuiltIn,
                 onAddToHome = { pkg -> prefs.addAppToPage(pkg, currentLogicalPage) },
+                onToggleDock = { pkg, inDock ->
+                    if (inDock) prefs.removeFromDock(pkg) else prefs.addToDock(pkg)
+                },
                 onPickApp = { pkg ->
                     val slot = dockReplaceSlot
                     if (slot != null) prefs.replaceDockApp(slot, pkg)
@@ -1216,11 +1292,11 @@ fun LauncherHomeScreen(
             }
         }
 
-        // Customisation Hub screen (Wallpaper, Themes, Built-in Wallpapers, Icon pack, AI Wallpaper)
+        // Customisation Hub screen (Home screen customisation)
         AnimatedVisibility(
             visible = isCustomisationHubOpen,
-            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 16 },
-            exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 16 }
+            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.85f)) + slideInVertically(tween(220)) { it / 16 },
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160)) + slideOutVertically(tween(160)) { it / 16 }
         ) {
             CustomisationHubOverlay(
                 settings = settings,
@@ -1240,8 +1316,8 @@ fun LauncherHomeScreen(
         // Dedicated Themes screen (Lucent / Classic / Dynamic, Dark theme, Colour, Home-only icons)
         AnimatedVisibility(
             visible = isThemesOpen,
-            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 16 },
-            exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 16 }
+            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.85f)) + slideInVertically(tween(220)) { it / 16 },
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160)) + slideOutVertically(tween(160)) { it / 16 }
         ) {
             ThemesOverlay(
                 settings = settings,
@@ -1262,8 +1338,8 @@ fun LauncherHomeScreen(
         // Dedicated "Set wallpaper on" screen (Home screen only, Atmosphere & Glass toggles)
         AnimatedVisibility(
             visible = isWallpaperStudioOpen,
-            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 16 },
-            exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 16 }
+            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.85f)) + slideInVertically(tween(220)) { it / 16 },
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160)) + slideOutVertically(tween(160)) { it / 16 }
         ) {
             WallpaperStudioOverlay(
                 settings = settings,
@@ -1766,38 +1842,28 @@ private fun LauncherWallpaperLayer(
     customBitmap: Bitmap?,
     dimAlpha: Float,
     atmosphere: Boolean = false,
-    glass: Boolean = false
+    glass: Boolean = false,
+    wallpaperScale: Float = 1f,
+    wallpaperOffsetX: Float = 0f,
+    wallpaperOffsetY: Float = 0f
 ) {
     val stripeWidthDp = 14f
     val oddStripesShape = remember(stripeWidthDp) { flutedOddStripesShape(stripeWidthDp) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Base layer: sharp (or Atmosphere-blurred)
+        // Base layer: sharp (or full-brightness Atmosphere blur — NO darkening)
         LauncherWallpaperContent(
             preset = preset,
             isLight = isLight,
             customBitmap = customBitmap,
             dimAlpha = dimAlpha,
-            blurDp = if (atmosphere) 26f else 0f
+            blurDp = if (atmosphere) 28f else 0f,
+            wallpaperScale = wallpaperScale,
+            wallpaperOffsetX = wallpaperOffsetX,
+            wallpaperOffsetY = wallpaperOffsetY
         )
 
-        if (atmosphere) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF102033).copy(alpha = 0.24f),
-                                Color.Black.copy(alpha = 0.30f),
-                                Color(0xFF0A1220).copy(alpha = 0.34f)
-                            )
-                        )
-                    )
-            )
-        }
-
-        // Glass layer: ONLY odd stripes are blurred + cool blue-tinted + 1dp boundary highlight; even stripes stay sharp
+        // Glass layer: alternating vertical fluted-glass stripes styled like soft, subtle liquid glass
         if (glass) {
             Box(
                 modifier = Modifier
@@ -1809,7 +1875,10 @@ private fun LauncherWallpaperLayer(
                     isLight = isLight,
                     customBitmap = customBitmap,
                     dimAlpha = dimAlpha,
-                    blurDp = if (atmosphere) 32f else 22f
+                    blurDp = if (atmosphere) 32f else 12f,
+                    wallpaperScale = wallpaperScale,
+                    wallpaperOffsetX = wallpaperOffsetX,
+                    wallpaperOffsetY = wallpaperOffsetY
                 )
                 Box(
                     modifier = Modifier
@@ -1817,9 +1886,9 @@ private fun LauncherWallpaperLayer(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0xFF1E4B7A).copy(alpha = 0.26f),
-                                    Color(0xFF336BA3).copy(alpha = 0.20f),
-                                    Color(0xFF0F2640).copy(alpha = 0.28f)
+                                    Color.White.copy(alpha = 0.08f),
+                                    Color.White.copy(alpha = 0.02f),
+                                    Color.White.copy(alpha = 0.06f)
                                 )
                             )
                         )
@@ -1839,7 +1908,10 @@ private fun LauncherWallpaperContent(
     isLight: Boolean,
     customBitmap: Bitmap?,
     dimAlpha: Float,
-    blurDp: Float
+    blurDp: Float,
+    wallpaperScale: Float = 1f,
+    wallpaperOffsetX: Float = 0f,
+    wallpaperOffsetY: Float = 0f
 ) {
     Box(
         modifier = Modifier
@@ -1857,7 +1929,14 @@ private fun LauncherWallpaperContent(
                     bitmap = customBitmap.asImageBitmap(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = wallpaperScale
+                            scaleY = wallpaperScale
+                            translationX = wallpaperOffsetX * size.width
+                            translationY = wallpaperOffsetY * size.height
+                        }
                 )
                 if (dimAlpha > 0f) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
