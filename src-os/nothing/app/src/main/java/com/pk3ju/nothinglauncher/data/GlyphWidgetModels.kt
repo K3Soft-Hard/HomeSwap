@@ -309,7 +309,7 @@ object GlyphMatrixMath {
         val cal = Calendar.getInstance().apply { timeInMillis = timeMillis }
         val hh = "%02d".format(cal.get(Calendar.HOUR_OF_DAY))
         val mm = "%02d".format(cal.get(Calendar.MINUTE))
-        val secEven = (cal.get(Calendar.SECOND) % 2) == 0
+        val sec = cal.get(Calendar.SECOND)
         val out = MutableList(width * height) { 0 }
 
         val topY = ((height - 11) / 2).coerceAtLeast(1)
@@ -324,9 +324,34 @@ object GlyphMatrixMath {
         drawChar3x5(out, width, height, mm[0], leftX, botY, minColor)
         drawChar3x5(out, width, height, mm[1], leftX + 4, botY, minColor)
 
-        val cx = width / 2
-        if (secEven && cx in 0 until width && (topY - 2) >= 0) {
-            out[(topY - 2) * width + cx] = 255
+        // Smooth moving seconds indicator around the outer perimeter ring (0..59 clockwise from 12 o'clock)
+        val cx = (width - 1) / 2f
+        val cy = (height - 1) / 2f
+        val outerR = minOf(cx, cy) - 0.15f
+        val innerR = outerR - 1.25f
+        val secAngleDeg = (sec / 60.0) * 360.0
+
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val dx = x - cx
+                val dy = y - cy
+                val d = kotlin.math.sqrt(dx * dx + dy * dy)
+                if (d in innerR..outerR) {
+                    var deg = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())) + 90.0
+                    if (deg < 0) deg += 360.0
+                    val diff = ((secAngleDeg - deg) + 360.0) % 360.0
+                    if (deg <= secAngleDeg + 2.0) {
+                        val b = when {
+                            diff <= 14.0 -> 255
+                            diff <= 42.0 -> 135
+                            else -> 55
+                        }
+                        if (b > out[y * width + x]) {
+                            out[y * width + x] = b
+                        }
+                    }
+                }
+            }
         }
         return GlyphFrame(out)
     }

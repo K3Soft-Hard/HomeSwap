@@ -89,6 +89,7 @@ import com.pk3ju.nothinglauncher.ui.components.NothingAppIcon
 import com.pk3ju.nothinglauncher.ui.theme.NothingDotFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingHeaderFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingPalette
+import com.pk3ju.nothinglauncher.ui.theme.NothingPillSwitch
 import com.pk3ju.nothinglauncher.ui.theme.NothingSansFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingTheme
 import kotlinx.coroutines.delay
@@ -583,10 +584,9 @@ fun GlyphEditorOverlay(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("Invert brightness", color = colors.onSurface, fontSize = 13.sp, fontFamily = NothingSansFont)
-                                    Switch(
+                                    NothingPillSwitch(
                                         checked = invertEmoji,
-                                        onCheckedChange = { invertEmoji = it },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = colors.onRed, checkedTrackColor = colors.red)
+                                        onCheckedChange = { invertEmoji = it }
                                     )
                                 }
 
@@ -736,8 +736,8 @@ fun GlyphEditorOverlay(
                                             editingDraft = curEditing.copy(frames = next)
                                             selectedFrameIdx = selectedFrameIdx.coerceIn(0, next.lastIndex)
                                         }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) { Text("Del", color = colors.red, fontSize = 11.sp, fontFamily = NothingSansFont) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("Delete", color = colors.red, fontSize = 11.sp, fontFamily = NothingSansFont) }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -1027,10 +1027,9 @@ fun GlyphEditorOverlay(
                             Text("Replace Glyph with Timer", color = colors.onSurface, fontSize = 15.sp, fontFamily = NothingSansFont)
                             Text("Show timer countdown on Glyph widget", color = colors.muted, fontSize = 12.sp, fontFamily = NothingSansFont)
                         }
-                        Switch(
+                        NothingPillSwitch(
                             checked = settings.glyphShowTimer,
-                            onCheckedChange = prefs::setGlyphShowTimer,
-                            colors = SwitchDefaults.colors(checkedThumbColor = colors.onRed, checkedTrackColor = colors.red)
+                            onCheckedChange = prefs::setGlyphShowTimer
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -1043,10 +1042,9 @@ fun GlyphEditorOverlay(
                             Text("Mute alarm sound", color = colors.onSurface, fontSize = 15.sp, fontFamily = NothingSansFont)
                             Text("Silent alarm when timer ends", color = colors.muted, fontSize = 12.sp, fontFamily = NothingSansFont)
                         }
-                        Switch(
+                        NothingPillSwitch(
                             checked = settings.glyphTimerMuteAlarm,
-                            onCheckedChange = prefs::setGlyphTimerMuteAlarm,
-                            colors = SwitchDefaults.colors(checkedThumbColor = colors.onRed, checkedTrackColor = colors.red)
+                            onCheckedChange = prefs::setGlyphTimerMuteAlarm
                         )
                     }
                 }
@@ -1280,18 +1278,16 @@ fun GlyphEditorOverlay(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(260.dp)
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .background(Color(0xFF090909))
-                                    .border(1.dp, colors.hairline, RoundedCornerShape(28.dp))
+                                    .height(248.dp)
+                                    .background(Color.Black)
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(204.dp)
+                                        .size(216.dp)
                                         .clip(CircleShape)
                                         .background(Color.Black)
-                                        .border(1.5.dp, colors.onSurface.copy(alpha = 0.25f), CircleShape)
+                                        .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                                         .padding(14.dp)
                                 ) {
                                     GlyphMatrixCanvas(
@@ -1302,7 +1298,7 @@ fun GlyphEditorOverlay(
                                 }
                             }
 
-                            Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(16.dp))
                             Text(
                                 text = activeToy.name,
                                 color = colors.onSurface,
@@ -1314,13 +1310,13 @@ fun GlyphEditorOverlay(
                             )
                             Spacer(Modifier.height(4.dp))
                             val toyDesc = when (activeToy.id) {
-                                "preset_time" -> "System · Retro dot-matrix clock"
-                                "preset_bottle" -> "System · Spin the bottle dot-matrix toy"
-                                "preset_battery" -> "System · Live circular battery level"
-                                "preset_stopwatch" -> "System · Animated dot-matrix countdown"
-                                "preset_pulse" -> "System · Concentric Glyph pulse animation"
-                                "preset_heart" -> "System · Minimal dot-matrix heart"
-                                "preset_smile" -> "System · Minimal dot-matrix smile"
+                                "preset_time" -> "A clock inspired by retro dot-matrix displays."
+                                "preset_bottle" -> "Spin the bottle dot-matrix toy."
+                                "preset_battery" -> "Live circular battery level indicator."
+                                "preset_stopwatch" -> "Animated dot-matrix countdown."
+                                "preset_pulse" -> "Concentric Glyph pulse animation."
+                                "preset_heart" -> "Minimal dot-matrix heart."
+                                "preset_smile" -> "Minimal dot-matrix smile."
                                 else -> if (activeToy.mode == GlyphMode.ANIMATION) {
                                     "Custom · ${activeToy.frames.size} frames · ${activeToy.fps} FPS"
                                 } else {

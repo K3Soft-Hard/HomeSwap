@@ -90,7 +90,9 @@ class MainActivity : ComponentActivity(), WidgetHostController {
             }
             NothingOsTheme(
                 isLightTheme = settings.isLightTheme,
-                isBwColorScheme = settings.isBwColorScheme
+                isBwColorScheme = settings.isBwColorScheme,
+                themeSurfaceStyle = settings.themeSurfaceStyle,
+                themeAccentColor = settings.themeAccentColor
             ) {
                 LauncherHomeScreen(
                     prefs = prefs,

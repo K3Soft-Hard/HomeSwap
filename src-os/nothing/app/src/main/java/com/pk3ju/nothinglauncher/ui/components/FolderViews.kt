@@ -23,7 +23,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -190,6 +196,19 @@ fun ExpandedFolderDialog(
         folder.packages.mapNotNull { appsByPackage[it] }
     }
 
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(folder.id) { appeared = true }
+    val dialogScale by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0.84f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        label = "folderScale"
+    )
+    val dialogAlpha by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(160),
+        label = "folderAlpha"
+    )
+
     Dialog(onDismissRequest = {
         if (titleText != folder.title) onRename(titleText)
         onDismiss()
@@ -199,6 +218,11 @@ fun ExpandedFolderDialog(
             color = colors.surface,
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = dialogScale
+                    scaleY = dialogScale
+                    alpha = dialogAlpha
+                }
                 .border(1.dp, colors.hairline, RoundedCornerShape(28.dp))
         ) {
             Column(modifier = Modifier.padding(22.dp)) {

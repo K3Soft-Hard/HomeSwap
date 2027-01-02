@@ -34,6 +34,15 @@ data class LauncherSettings(
     val appUsageCounts: Map<String, Int> = emptyMap(),
     val showPageIndicator: Boolean = true,
     val loopHomePages: Boolean = false,
+    val wallpaperAtmosphere: Boolean = false,
+    val wallpaperGlass: Boolean = false,
+    val smartDrawerMode: Boolean = false,
+    val showAppSuggestions: Boolean = false,
+    val swipeUpToSearch: Boolean = false,
+    val themeSurfaceStyle: String = LauncherPrefs.THEME_STYLE_CLASSIC,
+    val themeAccentColor: String = LauncherPrefs.ACCENT_RED,
+    val iconsHomeOnly: Boolean = false,
+    val searchBarMode: String = LauncherPrefs.SEARCH_MODE_APP,
     val wallpaperPreset: String = LauncherPrefs.WALLPAPER_GLASS,
     val customWallpaperPath: String? = null,
     val wallpaperDimAlpha: Float = 0.25f,
@@ -197,7 +206,16 @@ class LauncherPrefs(context: Context) {
             drawerSortMode = prefs.getString(KEY_DRAWER_SORT, DRAWER_SORT_ALPHA) ?: DRAWER_SORT_ALPHA,
             appUsageCounts = decodeIntMap(prefs.getString(KEY_APP_USAGE_COUNTS, null)),
             showPageIndicator = prefs.getBoolean(KEY_SHOW_PAGE_INDICATOR, true),
-            loopHomePages = prefs.getBoolean(KEY_LOOP_HOME_PAGES, false)
+            loopHomePages = prefs.getBoolean(KEY_LOOP_HOME_PAGES, false),
+            wallpaperAtmosphere = prefs.getBoolean(KEY_WALLPAPER_ATMOSPHERE, false),
+            wallpaperGlass = prefs.getBoolean(KEY_WALLPAPER_GLASS, false),
+            smartDrawerMode = prefs.getBoolean(KEY_SMART_DRAWER, false),
+            showAppSuggestions = prefs.getBoolean(KEY_SHOW_APP_SUGGESTIONS, false),
+            swipeUpToSearch = prefs.getBoolean(KEY_SWIPE_UP_TO_SEARCH, false),
+            themeSurfaceStyle = prefs.getString(KEY_THEME_SURFACE_STYLE, THEME_STYLE_CLASSIC) ?: THEME_STYLE_CLASSIC,
+            themeAccentColor = prefs.getString(KEY_THEME_ACCENT_COLOR, ACCENT_RED) ?: ACCENT_RED,
+            iconsHomeOnly = prefs.getBoolean(KEY_ICONS_HOME_ONLY, false),
+            searchBarMode = prefs.getString(KEY_SEARCH_BAR_MODE, SEARCH_MODE_APP) ?: SEARCH_MODE_APP
         )
     }
 
@@ -261,6 +279,15 @@ class LauncherPrefs(context: Context) {
             .putString(KEY_APP_USAGE_COUNTS, encodeIntMap(updated.appUsageCounts))
             .putBoolean(KEY_SHOW_PAGE_INDICATOR, updated.showPageIndicator)
             .putBoolean(KEY_LOOP_HOME_PAGES, updated.loopHomePages)
+            .putBoolean(KEY_WALLPAPER_ATMOSPHERE, updated.wallpaperAtmosphere)
+            .putBoolean(KEY_WALLPAPER_GLASS, updated.wallpaperGlass)
+            .putBoolean(KEY_SMART_DRAWER, updated.smartDrawerMode)
+            .putBoolean(KEY_SHOW_APP_SUGGESTIONS, updated.showAppSuggestions)
+            .putBoolean(KEY_SWIPE_UP_TO_SEARCH, updated.swipeUpToSearch)
+            .putString(KEY_THEME_SURFACE_STYLE, updated.themeSurfaceStyle)
+            .putString(KEY_THEME_ACCENT_COLOR, updated.themeAccentColor)
+            .putBoolean(KEY_ICONS_HOME_ONLY, updated.iconsHomeOnly)
+            .putString(KEY_SEARCH_BAR_MODE, updated.searchBarMode)
             .apply()
     }
 
@@ -273,6 +300,15 @@ class LauncherPrefs(context: Context) {
     fun setShowLabels(show: Boolean) = update { it.copy(showLabels = show) }
     fun setShowPageIndicator(show: Boolean) = update { it.copy(showPageIndicator = show) }
     fun setLoopHomePages(loop: Boolean) = update { it.copy(loopHomePages = loop) }
+    fun setWallpaperAtmosphere(enabled: Boolean) = update { it.copy(wallpaperAtmosphere = enabled) }
+    fun setWallpaperGlass(enabled: Boolean) = update { it.copy(wallpaperGlass = enabled) }
+    fun setSmartDrawerMode(enabled: Boolean) = update { it.copy(smartDrawerMode = enabled) }
+    fun setShowAppSuggestions(enabled: Boolean) = update { it.copy(showAppSuggestions = enabled) }
+    fun setSwipeUpToSearch(enabled: Boolean) = update { it.copy(swipeUpToSearch = enabled) }
+    fun setThemeSurfaceStyle(style: String) = update { it.copy(themeSurfaceStyle = style) }
+    fun setThemeAccentColor(accent: String) = update { it.copy(themeAccentColor = accent) }
+    fun setIconsHomeOnly(homeOnly: Boolean) = update { it.copy(iconsHomeOnly = homeOnly) }
+    fun setSearchBarMode(mode: String) = update { it.copy(searchBarMode = mode) }
     fun setDrawerSortMode(mode: String) = update { it.copy(drawerSortMode = mode) }
     fun incrementAppUsage(packageName: String) = update { state ->
         val next = state.appUsageCounts.toMutableMap()
@@ -401,6 +437,10 @@ class LauncherPrefs(context: Context) {
             hiddenPackages = emptySet(),
             allowLandscape = defaults.allowLandscape,
             isBwColorScheme = defaults.isBwColorScheme,
+            themeSurfaceStyle = defaults.themeSurfaceStyle,
+            themeAccentColor = defaults.themeAccentColor,
+            iconsHomeOnly = defaults.iconsHomeOnly,
+            searchBarMode = defaults.searchBarMode,
             quickSettingsEnabled = defaults.quickSettingsEnabled,
             quickSettingsTriggerMode = defaults.quickSettingsTriggerMode,
             quickSettingsCorner = defaults.quickSettingsCorner,
@@ -990,6 +1030,17 @@ class LauncherPrefs(context: Context) {
         const val DRAWER_SORT_ALPHA = "ALPHA"
         const val DRAWER_SORT_MOST_USED = "MOST_USED"
 
+        const val THEME_STYLE_LUCENT = "lucent"
+        const val THEME_STYLE_CLASSIC = "classic"
+        const val THEME_STYLE_DYNAMIC = "dynamic"
+
+        const val ACCENT_RED = "red"
+        const val ACCENT_AMBER = "amber"
+        const val ACCENT_BLUE = "blue"
+
+        const val SEARCH_MODE_APP = "app"
+        const val SEARCH_MODE_GOOGLE = "google"
+
         private const val PREFS_NAME = "nothing_os_launcher_prefs"
         private const val KEY_LIGHT_THEME = "light_theme"
         private const val KEY_ICON_STYLE_MODE = "icon_style_mode"
@@ -1003,6 +1054,15 @@ class LauncherPrefs(context: Context) {
         private const val KEY_SHOW_DOCK_SEARCH = "show_dock_search"
         private const val KEY_SHOW_PAGE_INDICATOR = "show_page_indicator"
         private const val KEY_LOOP_HOME_PAGES = "loop_home_pages"
+        private const val KEY_WALLPAPER_ATMOSPHERE = "wallpaper_atmosphere"
+        private const val KEY_WALLPAPER_GLASS = "wallpaper_glass"
+        private const val KEY_SMART_DRAWER = "smart_drawer"
+        private const val KEY_SHOW_APP_SUGGESTIONS = "show_app_suggestions"
+        private const val KEY_SWIPE_UP_TO_SEARCH = "swipe_up_to_search"
+        private const val KEY_THEME_SURFACE_STYLE = "theme_surface_style"
+        private const val KEY_THEME_ACCENT_COLOR = "theme_accent_color"
+        private const val KEY_ICONS_HOME_ONLY = "icons_home_only"
+        private const val KEY_SEARCH_BAR_MODE = "search_bar_mode"
         private const val KEY_DOCK_QSB_WIDGET_ID = "dock_qsb_widget_id"
         private const val KEY_ICON_SCALE = "icon_scale"
         private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"

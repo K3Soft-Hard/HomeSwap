@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -37,7 +38,8 @@ import kotlinx.coroutines.withContext
 data class AppInfo(
     val packageName: String,
     val activityName: String,
-    val label: String
+    val label: String,
+    val category: Int = ApplicationInfo.CATEGORY_UNDEFINED
 )
 
 class AppRepository(private val context: Context) {
@@ -150,7 +152,8 @@ class AppRepository(private val context: Context) {
                         val pkg = info.componentName.packageName
                         val act = info.componentName.className
                         val label = info.label?.toString().orEmpty().ifBlank { pkg }
-                        result.add(AppInfo(pkg, act, label))
+                        val cat = info.applicationInfo?.category ?: ApplicationInfo.CATEGORY_UNDEFINED
+                        result.add(AppInfo(pkg, act, label, cat))
                     } catch (_: Exception) {
                     }
                 }
@@ -173,7 +176,8 @@ class AppRepository(private val context: Context) {
                     val pkg = ri.activityInfo.packageName
                     val act = ri.activityInfo.name
                     val label = ri.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg }
-                    result.add(AppInfo(pkg, act, label))
+                    val cat = ri.activityInfo?.applicationInfo?.category ?: ApplicationInfo.CATEGORY_UNDEFINED
+                    result.add(AppInfo(pkg, act, label, cat))
                 } catch (_: Exception) {
                 }
             }

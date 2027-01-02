@@ -73,6 +73,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,6 +115,7 @@ import com.pk3ju.nothinglauncher.data.SafeIntents
 import com.pk3ju.nothinglauncher.ui.components.NothingAppIcon
 import com.pk3ju.nothinglauncher.ui.theme.NothingDotFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingHeaderFont
+import com.pk3ju.nothinglauncher.ui.theme.NothingPillSwitch
 import com.pk3ju.nothinglauncher.ui.theme.NothingSansFont
 import com.pk3ju.nothinglauncher.ui.theme.NothingTheme
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +124,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
-private enum class SettingsPage { HUB, CUSTOMISATION, LAUNCHER, QUICK_PANEL, HIDDEN_APPS, ABOUT }
+private enum class SettingsPage { HUB, CUSTOMISATION, LAUNCHER, APP_DRAWER, QUICK_PANEL, HIDDEN_APPS, ABOUT }
 
 /**
  * Nothing OS 4.1 Settings App:
@@ -138,6 +140,7 @@ fun SettingsOverlay(
     settings: LauncherSettings,
     prefs: LauncherPrefs,
     allApps: List<AppInfo>,
+    initialSection: String = "hub",
     onEditHome: () -> Unit,
     onOpenWidgetSheet: () -> Unit,
     onOpenGlyphHub: () -> Unit = {},
@@ -147,11 +150,26 @@ fun SettingsOverlay(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = NothingTheme.colors
-    var currentPage by remember { mutableStateOf(SettingsPage.HUB) }
+    var currentPage by remember(initialSection) {
+        mutableStateOf(
+            when (initialSection) {
+                "app_drawer" -> SettingsPage.APP_DRAWER
+                "launcher" -> SettingsPage.LAUNCHER
+                else -> SettingsPage.HUB
+            }
+        )
+    }
+    LaunchedEffect(initialSection) {
+        currentPage = when (initialSection) {
+            "app_drawer" -> SettingsPage.APP_DRAWER
+            "launcher" -> SettingsPage.LAUNCHER
+            else -> SettingsPage.HUB
+        }
+    }
     var hubQuery by remember { mutableStateOf("") }
     var hiddenQuery by remember { mutableStateOf("") }
 
-    BackHandler(enabled = currentPage != SettingsPage.HUB) {
+    BackHandler(enabled = currentPage != SettingsPage.HUB && initialSection == "hub") {
         currentPage = SettingsPage.HUB
     }
 
@@ -244,6 +262,7 @@ fun SettingsOverlay(
         SettingsPage.HUB -> "Settings"
         SettingsPage.CUSTOMISATION -> "Customisation"
         SettingsPage.LAUNCHER -> "Launcher"
+        SettingsPage.APP_DRAWER -> "App Drawer"
         SettingsPage.QUICK_PANEL -> "Quick panel"
         SettingsPage.HIDDEN_APPS -> "Hidden apps"
         SettingsPage.ABOUT -> "About phone"
@@ -278,7 +297,7 @@ fun SettingsOverlay(
                     .background(colors.surface)
                     .then(if (colors.isLight) Modifier.border(1.dp, colors.hairline, CircleShape) else Modifier)
                     .clickable {
-                        if (currentPage == SettingsPage.HUB) onBack() else currentPage = SettingsPage.HUB
+                        if (currentPage == SettingsPage.HUB || initialSection != "hub") onBack() else currentPage = SettingsPage.HUB
                     }
             ) {
                 Icon(
@@ -289,12 +308,12 @@ fun SettingsOverlay(
                 )
             }
 
-            // Nothing OS 4.1 Slab-Serif Header
+            // Nothing OS Header (Slab-Serif for App Drawer matching reference, crisp geometric Sans for Settings)
             Text(
                 text = pageTitle,
                 color = colors.onSurface,
-                fontSize = 36.sp,
-                fontFamily = NothingHeaderFont,
+                fontSize = 34.sp,
+                fontFamily = if (currentPage == SettingsPage.APP_DRAWER) NothingHeaderFont else NothingSansFont,
                 fontWeight = FontWeight.Normal,
                 modifier = Modifier.padding(top = 14.dp, bottom = 18.dp, start = 4.dp)
             )
@@ -346,6 +365,16 @@ fun SettingsOverlay(
                                     title = "Launcher settings",
                                     subtitle = "Grid, widget text size, dock, home edit",
                                     onClick = { currentPage = SettingsPage.LAUNCHER }
+                                )
+                            }
+                            if ("app drawer smart default suggestions swipe search hide".contains(q) || q.contains("drawer") || q.contains("smart") || q.contains("suggest")) {
+                                if (anyShown) SettingsDivider()
+                                anyShown = true
+                                SettingsNavRow(
+                                    icon = Icons.Default.DashboardCustomize,
+                                    title = "App Drawer",
+                                    subtitle = if (settings.smartDrawerMode) "Smart (Beta) · suggestions & search" else "Default · A-Z bar & suggestions",
+                                    onClick = { currentPage = SettingsPage.APP_DRAWER }
                                 )
                             }
                             if ("quick panel settings corner trigger box volume wifi bluetooth flashlight".contains(q) || q.contains("quick") || q.contains("panel") || q.contains("corner")) {
@@ -435,6 +464,13 @@ fun SettingsOverlay(
                                 title = "Launcher settings",
                                 subtitle = "${settings.gridColumns}×${settings.gridRows} grid · Widget text ${(settings.widgetTextScale * 100).roundToInt()}% · Dock",
                                 onClick = { currentPage = SettingsPage.LAUNCHER }
+                            )
+                            SettingsDivider()
+                            SettingsNavRow(
+                                icon = Icons.Default.DashboardCustomize,
+                                title = "App Drawer",
+                                subtitle = if (settings.smartDrawerMode) "Smart (Beta) · suggestions & search" else "Default · A-Z bar & suggestions",
+                                onClick = { currentPage = SettingsPage.APP_DRAWER }
                             )
                             SettingsDivider()
                             SettingsNavRow(
@@ -826,11 +862,51 @@ fun SettingsOverlay(
                     NothingSettingsGroup {
                         SettingsToggleRow(
                             icon = Icons.Default.Search,
-                            title = "Google search bar in dock",
+                            title = "Search bar in dock",
                             subtitle = "Show quick search pill below dock icons",
                             checked = settings.showDockSearchBar,
                             onCheckedChange = { prefs.setShowDockSearchBar(it) }
                         )
+                        if (settings.showDockSearchBar) {
+                            SettingsDivider()
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Search bar mode",
+                                    color = colors.onSurface,
+                                    fontSize = 14.sp,
+                                    fontFamily = NothingSansFont,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = if (settings.searchBarMode == LauncherPrefs.SEARCH_MODE_GOOGLE) {
+                                        "Opens Google search"
+                                    } else {
+                                        "Opens local in-app search (Nothing style)"
+                                    },
+                                    color = colors.muted,
+                                    fontSize = 12.sp,
+                                    fontFamily = NothingSansFont
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    ModePillChip(
+                                        label = "App search",
+                                        selected = settings.searchBarMode == LauncherPrefs.SEARCH_MODE_APP,
+                                        accentRed = false,
+                                        onClick = { prefs.setSearchBarMode(LauncherPrefs.SEARCH_MODE_APP) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    ModePillChip(
+                                        label = "Google search",
+                                        selected = settings.searchBarMode == LauncherPrefs.SEARCH_MODE_GOOGLE,
+                                        accentRed = false,
+                                        onClick = { prefs.setSearchBarMode(LauncherPrefs.SEARCH_MODE_GOOGLE) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
                         SettingsDivider()
                         SettingsToggleRow(
                             icon = Icons.Default.DashboardCustomize,
@@ -846,6 +922,13 @@ fun SettingsOverlay(
                             subtitle = "Wrap infinitely when swiping past first or last page",
                             checked = settings.loopHomePages,
                             onCheckedChange = { prefs.setLoopHomePages(it) }
+                        )
+                        SettingsDivider()
+                        SettingsNavRow(
+                            icon = Icons.Default.DashboardCustomize,
+                            title = "App Drawer settings",
+                            subtitle = if (settings.smartDrawerMode) "Smart (Beta) · suggestions & search" else "Default · suggestions & swipe-up search",
+                            onClick = { currentPage = SettingsPage.APP_DRAWER }
                         )
                         SettingsDivider()
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -1188,19 +1271,21 @@ fun SettingsOverlay(
                                         fontFamily = NothingSansFont
                                     )
                                 }
-                                Switch(
+                                NothingPillSwitch(
                                     checked = isHidden,
-                                    onCheckedChange = { prefs.toggleHiddenPackage(app.packageName) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = colors.onRed,
-                                        checkedTrackColor = colors.red,
-                                        uncheckedThumbColor = colors.muted,
-                                        uncheckedTrackColor = colors.surfaceElevated
-                                    )
+                                    onCheckedChange = { prefs.toggleHiddenPackage(app.packageName) }
                                 )
                             }
                         }
                     }
+                }
+
+                SettingsPage.APP_DRAWER -> {
+                    AppDrawerSettingsContent(
+                        settings = settings,
+                        prefs = prefs,
+                        onOpenHiddenApps = { currentPage = SettingsPage.HIDDEN_APPS }
+                    )
                 }
 
                 SettingsPage.ABOUT -> {
@@ -1280,7 +1365,7 @@ fun SettingsOverlay(
                 title = {
                     Text(
                         text = if (isHomeReset) "Reset home layout?" else "Reset launcher settings?",
-                        fontFamily = NothingHeaderFont,
+                        fontFamily = NothingSansFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp
                     )
@@ -1773,12 +1858,18 @@ private fun SettingsSectionHeader(title: String) {
 @Composable
 private fun NothingSettingsGroup(content: @Composable () -> Unit) {
     val colors = NothingTheme.colors
+    val cardBg = if (colors.surfaceStyle == "classic" && !colors.isLight) Color(0xFF141414) else colors.surface
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(colors.surface)
-            .then(if (colors.isLight) Modifier.border(1.dp, colors.hairline, RoundedCornerShape(26.dp)) else Modifier)
+            .clip(RoundedCornerShape(24.dp))
+            .background(cardBg)
+            .then(
+                if (colors.isLight || colors.surfaceStyle == "lucent") {
+                    Modifier.border(1.dp, colors.hairline, RoundedCornerShape(24.dp))
+                } else Modifier
+            )
+            .padding(vertical = 6.dp)
     ) {
         content()
     }
@@ -1786,10 +1877,7 @@ private fun NothingSettingsGroup(content: @Composable () -> Unit) {
 
 @Composable
 private fun SettingsDivider() {
-    HorizontalDivider(
-        color = NothingTheme.colors.hairline,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
+    Spacer(modifier = Modifier.height(2.dp))
 }
 
 @Composable
@@ -1805,43 +1893,37 @@ private fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(colors.surfaceElevated)
-        ) {
-            Icon(icon, null, tint = colors.onSurface, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(14.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.onSurface.copy(alpha = 0.88f),
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(18.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = colors.onSurface,
                 fontSize = 16.sp,
                 fontFamily = NothingSansFont,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = subtitle,
-                color = colors.muted,
-                fontSize = 12.sp,
-                fontFamily = NothingSansFont,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = colors.muted,
+                    fontSize = 12.sp,
+                    fontFamily = NothingSansFont,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            null,
-            tint = colors.muted,
-            modifier = Modifier.size(20.dp)
-        )
     }
 }
 
@@ -1859,42 +1941,36 @@ private fun SettingsToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 13.dp)
+            .padding(horizontal = 20.dp, vertical = 13.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(colors.surfaceElevated)
-        ) {
-            Icon(icon, null, tint = colors.onSurface, modifier = Modifier.size(19.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.onSurface.copy(alpha = 0.88f),
+            modifier = Modifier.size(21.dp)
+        )
+        Spacer(Modifier.width(18.dp))
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
                 color = colors.onSurface,
                 fontSize = 15.sp,
                 fontFamily = NothingSansFont,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Normal
             )
-            Text(
-                text = subtitle,
-                color = colors.muted,
-                fontSize = 12.sp,
-                fontFamily = NothingSansFont
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = colors.muted,
+                    fontSize = 12.sp,
+                    fontFamily = NothingSansFont
+                )
+            }
         }
-        Switch(
+        NothingPillSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onRed,
-                checkedTrackColor = colors.red,
-                uncheckedThumbColor = colors.muted,
-                uncheckedTrackColor = colors.surfaceElevated
-            )
+            onCheckedChange = onCheckedChange
         )
     }
 }
@@ -1914,32 +1990,32 @@ private fun SettingsActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(if (isDestructive) colors.red.copy(alpha = 0.14f) else colors.surfaceElevated)
-        ) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
-        }
-        Spacer(Modifier.width(14.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint.copy(alpha = 0.9f),
+            modifier = Modifier.size(21.dp)
+        )
+        Spacer(Modifier.width(18.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = tint,
                 fontSize = 15.sp,
                 fontFamily = NothingSansFont,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Normal
             )
-            Text(
-                text = subtitle,
-                color = colors.muted,
-                fontSize = 12.sp,
-                fontFamily = NothingSansFont
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = colors.muted,
+                    fontSize = 12.sp,
+                    fontFamily = NothingSansFont
+                )
+            }
         }
     }
 }
@@ -2017,5 +2093,306 @@ private fun ModePillChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun AppDrawerSettingsContent(
+    settings: LauncherSettings,
+    prefs: LauncherPrefs,
+    onOpenHiddenApps: () -> Unit
+) {
+    val colors = NothingTheme.colors
+    val labelMuted = if (colors.isLight) colors.muted else Color(0xFF888888)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Type of list",
+            color = labelMuted,
+            fontSize = 12.sp,
+            fontFamily = NothingSansFont,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+        )
+        Spacer(Modifier.height(6.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            DrawerStyleWireframeCard(
+                label = "Default",
+                isSmart = false,
+                selected = !settings.smartDrawerMode,
+                onClick = { prefs.setSmartDrawerMode(false) },
+                modifier = Modifier.weight(1f)
+            )
+            DrawerStyleWireframeCard(
+                label = "Smart (Beta)",
+                isSmart = true,
+                selected = settings.smartDrawerMode,
+                onClick = { prefs.setSmartDrawerMode(true) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = "Others",
+            color = labelMuted,
+            fontSize = 12.sp,
+            fontFamily = NothingSansFont,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+        )
+        Spacer(Modifier.height(4.dp))
+
+        // Row 1: Show app suggestions
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { prefs.setShowAppSuggestions(!settings.showAppSuggestions) }
+                .padding(horizontal = 4.dp, vertical = 14.dp)
+        ) {
+            Text(
+                text = "Show app suggestions",
+                color = colors.onSurface,
+                fontSize = 16.sp,
+                fontFamily = NothingSansFont,
+                modifier = Modifier.weight(1f)
+            )
+            NothingPillSwitch(
+                checked = settings.showAppSuggestions,
+                onCheckedChange = prefs::setShowAppSuggestions,
+                monochrome = true
+            )
+        }
+
+        // Row 2: Swipe up to start search
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { prefs.setSwipeUpToSearch(!settings.swipeUpToSearch) }
+                .padding(horizontal = 4.dp, vertical = 14.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = "Swipe up to start search",
+                    color = colors.onSurface,
+                    fontSize = 16.sp,
+                    fontFamily = NothingSansFont
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Always show keyboard after swiping up on your Home Screen",
+                    color = labelMuted,
+                    fontSize = 12.sp,
+                    fontFamily = NothingSansFont
+                )
+            }
+            NothingPillSwitch(
+                checked = settings.swipeUpToSearch,
+                onCheckedChange = prefs::setSwipeUpToSearch,
+                monochrome = true
+            )
+        }
+
+        // Row 3: Hide app icons
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenHiddenApps)
+                .padding(horizontal = 4.dp, vertical = 14.dp)
+        ) {
+            Text(
+                text = "Hide app icons",
+                color = colors.onSurface,
+                fontSize = 16.sp,
+                fontFamily = NothingSansFont
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "Hide app icons from Home Screen and App Drawer",
+                color = labelMuted,
+                fontSize = 12.sp,
+                fontFamily = NothingSansFont
+            )
+        }
+    }
+}
+
+@Composable
+private fun DrawerStyleWireframeCard(
+    label: String,
+    isSmart: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = NothingTheme.colors
+    val unselectedBorder = if (colors.isLight) colors.hairline else Color(0xFF2C2C2C)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(126.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (colors.isLight) colors.surface else Color(0xFF121214))
+                .border(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) colors.onSurface else unselectedBorder,
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .padding(10.dp)
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                // Top search bar pill wireframe (present in both Default and Smart cards)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(18.dp)
+                        .clip(CircleShape)
+                        .background(if (colors.isLight) colors.surfaceElevated else Color(0xFF222226))
+                )
+
+                if (!isSmart) {
+                    // Default: 5-dot suggestions strip over 4-dot app grid strip
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (colors.isLight) colors.surfaceElevated else Color(0xFF2A2A2E))
+                            .padding(horizontal = 8.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            repeat(5) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.muted.copy(alpha = 0.65f))
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (colors.isLight) colors.surfaceElevated.copy(alpha = 0.7f) else Color(0xFF1E1E22))
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            repeat(4) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.muted.copy(alpha = 0.45f))
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Smart (Beta): 2x2 dot folder block + 3-dot folder block
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    ) {
+                        // Left 2x2 folder block
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (colors.isLight) colors.surfaceElevated else Color(0xFF26262A))
+                                .padding(6.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                repeat(2) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        repeat(2) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.muted.copy(alpha = 0.55f))
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Right 3-dot category block (2 on left + 1 top-right)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (colors.isLight) colors.surfaceElevated.copy(alpha = 0.8f) else Color(0xFF202024))
+                                .padding(6.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    repeat(2) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.muted.copy(alpha = 0.50f))
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.muted.copy(alpha = 0.50f))
+                                    )
+                                    Spacer(Modifier.size(10.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(if (selected) colors.onSurface else Color.Transparent)
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (selected) colors.background else colors.onSurface,
+                fontSize = 12.sp,
+                fontFamily = NothingSansFont,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
+            )
+        }
     }
 }

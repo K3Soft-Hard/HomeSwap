@@ -100,7 +100,9 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Mood
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -387,6 +389,7 @@ fun QuickSettingsOverlay(
         }
     }
 
+    var isBrightnessAuto by remember { mutableStateOf(false) }
     var sliderBrightness by remember {
         mutableFloatStateOf(
             try {
@@ -563,35 +566,39 @@ fun QuickSettingsOverlay(
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         }
 
+        val panelSurfaceBorder = if (colors.surfaceStyle == "lucent" || colors.isLight) colors.hairline else Color.Transparent
+
         Column(modifier = panelModifier) {
-            // Minimal Nothing OS Top Status Row (no edit/close clutter at top)
+            // 1. Header: Time + Date stacked on top-left; status icons + network text on top-right
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column {
                     Text(
-                        text = if (isEditingTiles) "EDIT QUICK PANEL" else timeStr,
+                        text = if (isEditingTiles) "Edit Quick Panel" else timeStr,
                         color = colors.onSurface,
-                        fontSize = 14.sp,
-                        fontFamily = if (isEditingTiles) NothingDotFont else NothingSansFont,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = if (isEditingTiles) 1.2.sp else 0.sp
+                        fontSize = 22.sp,
+                        fontFamily = NothingSansFont,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(Modifier.width(10.dp))
                     Text(
-                        text = if (isEditingTiles) "Drag to move · corner to resize" else dateStr,
+                        text = if (isEditingTiles) "Tap circle to remove · tap below to add" else dateStr,
                         color = colors.muted,
                         fontSize = 12.sp,
                         fontFamily = NothingSansFont
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (batteryPct != null && !isEditingTiles) {
+                if (batteryPct != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(6.dp)
@@ -601,298 +608,422 @@ fun QuickSettingsOverlay(
                         Text(
                             text = "$batteryPct%",
                             color = colors.onSurface,
-                            fontSize = 12.sp,
-                            fontFamily = NothingDotFont
+                            fontSize = 13.sp,
+                            fontFamily = NothingSansFont,
+                            fontWeight = FontWeight.Medium
                         )
-                    }
-                    if (isEditingTiles) {
-                        TextButton(onClick = { showResetConfirm = true }) {
-                            Text("Reset", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
-                        }
                     }
                 }
             }
 
             Spacer(Modifier.height(10.dp))
 
-            // Main Scrollable Grid + (when editing) Available Tiles Picker
+            // Header action row: Edit (pencil) pill on left; Settings (gear) & Power on right
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (isEditingTiles) colors.red else colors.surface)
+                            .then(
+                                if (panelSurfaceBorder != Color.Transparent && !isEditingTiles) {
+                                    Modifier.border(1.dp, panelSurfaceBorder, CircleShape)
+                                } else Modifier
+                            )
+                            .clickable {
+                                isEditingTiles = !isEditingTiles
+                                if (!isEditingTiles) selectedItemId = null
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isEditingTiles) Icons.Default.Check else Icons.Default.Edit,
+                            contentDescription = if (isEditingTiles) "Done" else "Edit",
+                            tint = if (isEditingTiles) colors.onRed else colors.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isEditingTiles) "Done" else "Edit",
+                            color = if (isEditingTiles) colors.onRed else colors.onSurface,
+                            fontSize = 13.sp,
+                            fontFamily = NothingSansFont,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    if (isEditingTiles) {
+                        TextButton(onClick = { showResetConfirm = true }) {
+                            Text("Reset", color = colors.red, fontSize = 12.sp, fontFamily = NothingSansFont, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(colors.surface)
+                            .then(if (panelSurfaceBorder != Color.Transparent) Modifier.border(1.dp, panelSurfaceBorder, CircleShape) else Modifier)
+                            .clickable { launchSettingsAction(Settings.ACTION_SETTINGS) }
+                    ) {
+                        Icon(Icons.Default.Settings, "System Settings", tint = colors.onSurface, modifier = Modifier.size(18.dp))
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(colors.surface)
+                            .then(if (panelSurfaceBorder != Color.Transparent) Modifier.border(1.dp, panelSurfaceBorder, CircleShape) else Modifier)
+                            .clickable {
+                                Toast.makeText(
+                                    context,
+                                    "Power menu requires system privileges",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                    ) {
+                        Icon(Icons.Default.PowerSettingsNew, "Power", tint = colors.red, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // 2. Main Scrollable Content
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                QuickPanelResizableGrid(
-                    items = items,
-                    gridCols = gridCols,
-                    isEditMode = isEditingTiles,
-                    selectedItemId = selectedItemId,
-                    onSelectItem = { selectedItemId = it },
-                    onUpdateItems = { next -> prefs.setQuickSettingsItems(next) },
-                    onRemoveItem = { item ->
-                        if (selectedItemId == item.id) selectedItemId = null
-                        prefs.setQuickSettingsItems(items.filterNot { it.id == item.id })
-                    },
-                    renderTile = { item ->
-                        val tile = QuickSettingTile.fromId(item.tileId)
-                        if (tile == QuickSettingTile.VOLUME_SLIDER) {
-                            NothingDotSliderTile(
-                                icon = if (volPct == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "Volume",
-                                value = sliderVol,
-                                minVal = minVol,
-                                maxVal = maxVol,
-                                pct = volPct,
-                                interactive = !isEditingTiles,
-                                onValueChange = { next ->
-                                    sliderVol = next
-                                    val targetVol = next.roundToInt().coerceIn(minVol, maxVol)
-                                    if (targetVol > 0) lastNonZeroVol = targetVol
-                                    try {
-                                        audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
-                                    } catch (_: Exception) {
-                                    }
+                // Row 1: Two wide pill tiles side-by-side (Wi-Fi with network subtitle, Bluetooth with status subtitle)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    QuickPanelWidePillTile(
+                        icon = Icons.Default.Wifi,
+                        title = "Wi-Fi",
+                        subtitle = "Connected",
+                        active = true,
+                        onClick = { launchSettingsAction(Settings.ACTION_WIFI_SETTINGS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickPanelWidePillTile(
+                        icon = Icons.Default.Bluetooth,
+                        title = "Bluetooth",
+                        subtitle = "Devices",
+                        active = false,
+                        onClick = { launchSettingsAction(Settings.ACTION_BLUETOOTH_SETTINGS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // Middle block (2-column split):
+                // Left: 2 stacked wide pill tiles (Mobile data, Aeroplane mode)
+                // Right: 2 tall vertical pill sliders side-by-side (Volume w/ music note, Brightness w/ sun)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(132.dp)
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        QuickPanelWidePillTile(
+                            icon = Icons.Default.SignalCellularAlt,
+                            title = "Mobile data",
+                            subtitle = "5G",
+                            active = true,
+                            onClick = { launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        QuickPanelWidePillTile(
+                            icon = Icons.Default.AirplanemodeActive,
+                            title = "Airplane mode",
+                            subtitle = "Off",
+                            active = false,
+                            onClick = { launchSettingsAction(Settings.ACTION_AIRPLANE_MODE_SETTINGS) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        // Tall vertical Volume slider (music note at bottom)
+                        NothingVerticalPillSlider(
+                            icon = Icons.Default.MusicNote,
+                            contentDescription = "Volume",
+                            value = sliderVol,
+                            minVal = minVol,
+                            maxVal = maxVol,
+                            onValueChange = { next ->
+                                sliderVol = next
+                                val targetVol = next.roundToInt().coerceIn(minVol, maxVol)
+                                if (targetVol > 0) lastNonZeroVol = targetVol
+                                try {
+                                    audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                                } catch (_: Exception) {
                                 }
-                            )
-                        } else if (tile == QuickSettingTile.BRIGHTNESS_SLIDER) {
-                            val bPct = ((sliderBrightness / 255f) * 100f).roundToInt().coerceIn(0, 100)
-                            NothingDotSliderTile(
-                                icon = Icons.Default.Brightness6,
-                                contentDescription = "Brightness",
-                                value = sliderBrightness,
-                                minVal = 5,
-                                maxVal = 255,
-                                pct = bPct,
-                                interactive = !isEditingTiles,
-                                onIconClick = {
-                                    if (!Settings.System.canWrite(context)) {
-                                        try {
-                                            val intent = Intent(
-                                                Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                                                Uri.parse("package:${context.packageName}")
-                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            context.startActivity(intent)
-                                        } catch (_: Exception) {
-                                            launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
-                                        }
-                                    } else {
-                                        launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
-                                    }
-                                },
-                                onValueChange = { next ->
-                                    sliderBrightness = next.coerceIn(5f, 255f)
-                                    val target = sliderBrightness.roundToInt().coerceIn(5, 255)
-                                    try {
-                                        (context as? android.app.Activity)?.window?.let { win ->
-                                            win.attributes = win.attributes.apply {
-                                                screenBrightness = (target / 255f).coerceIn(0.02f, 1f)
+                            },
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+
+                        // Tall vertical Brightness slider (sun at bottom; tap sun to toggle system auto brightness)
+                        NothingVerticalPillSlider(
+                            icon = Icons.Default.WbSunny,
+                            contentDescription = "Brightness",
+                            value = sliderBrightness,
+                            minVal = 5,
+                            maxVal = 255,
+                            enabled = !isBrightnessAuto,
+                            onIconClick = {
+                                val nextAuto = !isBrightnessAuto
+                                isBrightnessAuto = nextAuto
+                                try {
+                                    (context as? android.app.Activity)?.window?.let { win ->
+                                        win.attributes = win.attributes.apply {
+                                            screenBrightness = if (nextAuto) {
+                                                android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                                            } else {
+                                                (sliderBrightness / 255f).coerceIn(0.02f, 1f)
                                             }
                                         }
-                                    } catch (_: Exception) {
                                     }
-                                    if (Settings.System.canWrite(context)) {
-                                        try {
-                                            Settings.System.putInt(
-                                                context.contentResolver,
-                                                Settings.System.SCREEN_BRIGHTNESS_MODE,
-                                                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                                } catch (_: Exception) {
+                                }
+                            },
+                            onValueChange = { next ->
+                                isBrightnessAuto = false
+                                sliderBrightness = next.coerceIn(5f, 255f)
+                                val target = sliderBrightness.roundToInt().coerceIn(5, 255)
+                                try {
+                                    (context as? android.app.Activity)?.window?.let { win ->
+                                        win.attributes = win.attributes.apply {
+                                            screenBrightness = (target / 255f).coerceIn(0.02f, 1f)
+                                        }
+                                    }
+                                } catch (_: Exception) {
+                                }
+                            },
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                // 3. Clean 4-column Circular Toggle Grid (no bulky text labels cluttering the circles)
+                val fixedHeroIds = setOf(
+                    QuickSettingTile.VOLUME_SLIDER.id,
+                    QuickSettingTile.BRIGHTNESS_SLIDER.id,
+                    QuickSettingTile.WIFI.id,
+                    QuickSettingTile.BLUETOOTH.id,
+                    QuickSettingTile.MOBILE_DATA.id,
+                    QuickSettingTile.AIRPLANE.id
+                )
+                val circleItems = items.filter { it.tileId !in fixedHeroIds }
+
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    circleItems.chunked(4).forEach { rowItems ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            rowItems.forEach { item ->
+                                val tile = QuickSettingTile.fromId(item.tileId)
+                                if (tile != null) {
+                                    val isActive = when (tile) {
+                                        QuickSettingTile.FLASHLIGHT -> torchOn
+                                        QuickSettingTile.MUTE_MEDIA -> volPct == 0
+                                        QuickSettingTile.DARK_MODE -> !settings.isLightTheme
+                                        QuickSettingTile.COLOR_SCHEME -> !settings.isBwColorScheme
+                                        QuickSettingTile.ROTATION -> settings.allowLandscape
+                                        QuickSettingTile.CIRCLE_ICONS -> settings.circleIcons
+                                        QuickSettingTile.SHOW_LABELS -> settings.showLabels
+                                        QuickSettingTile.STOPWATCH -> stopwatchRunning
+                                        QuickSettingTile.POMODORO -> pomodoroRunning
+                                        QuickSettingTile.BREATHE -> breathePhase > 0
+                                        QuickSettingTile.DICE -> true
+                                        else -> false
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(62.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isActive) colors.onSurface else colors.surface)
+                                                .then(
+                                                    if (!isActive && panelSurfaceBorder != Color.Transparent) {
+                                                        Modifier.border(1.dp, panelSurfaceBorder, CircleShape)
+                                                    } else Modifier
+                                                )
+                                                .clickable {
+                                                    if (isEditingTiles) {
+                                                        prefs.setQuickSettingsItems(items.filterNot { it.id == item.id })
+                                                        return@clickable
+                                                    }
+                                                    when (tile) {
+                                                        QuickSettingTile.WIFI -> launchSettingsAction(Settings.ACTION_WIFI_SETTINGS)
+                                                        QuickSettingTile.BLUETOOTH -> launchSettingsAction(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                                        QuickSettingTile.MOBILE_DATA -> launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS)
+                                                        QuickSettingTile.AIRPLANE -> launchSettingsAction(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+                                                        QuickSettingTile.HOTSPOT -> launchSettingsAction(Settings.ACTION_WIRELESS_SETTINGS)
+                                                        QuickSettingTile.NFC -> launchSettingsAction(Settings.ACTION_NFC_SETTINGS)
+                                                        QuickSettingTile.FLASHLIGHT -> toggleTorch()
+                                                        QuickSettingTile.QUICK_NOTE -> {
+                                                            onDismiss()
+                                                            onEditQuickNote()
+                                                        }
+                                                        QuickSettingTile.ESSENTIAL_SPACE,
+                                                        QuickSettingTile.SCREENSHOT_SPACE -> {
+                                                            onDismiss()
+                                                            onOpenEssential()
+                                                        }
+                                                        QuickSettingTile.GLYPH_MATRIX -> {
+                                                            onDismiss()
+                                                            onOpenGlyph()
+                                                        }
+                                                        QuickSettingTile.WEATHER_APP -> {
+                                                            onDismiss()
+                                                            onOpenWeather()
+                                                        }
+                                                        QuickSettingTile.DICE -> {
+                                                            diceValue = Random.nextInt(1, 7)
+                                                            diceRollCount++
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        }
+                                                        QuickSettingTile.COIN -> {
+                                                            coinHeads = Random.nextBoolean()
+                                                            coinFlipCount++
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        }
+                                                        QuickSettingTile.STOPWATCH -> stopwatchRunning = !stopwatchRunning
+                                                        QuickSettingTile.POMODORO -> pomodoroRunning = !pomodoroRunning
+                                                        QuickSettingTile.BREATHE -> breathePhase = (breathePhase + 1) % 4
+                                                        QuickSettingTile.WATER_TRACKER -> {
+                                                            prefs.setWaterCups((settings.waterCups + 1) % 9)
+                                                            waterPopCount++
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
+                                                        QuickSettingTile.MOOD_CHECK -> {
+                                                            prefs.setMoodIndex((settings.moodIndex + 1) % 5)
+                                                            moodPopCount++
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
+                                                        QuickSettingTile.COUNTER -> {
+                                                            counterValue = (counterValue + 1) % 1000
+                                                            counterPopCount++
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
+                                                        QuickSettingTile.SOUND_DND,
+                                                        QuickSettingTile.DND -> launchSettingsAction(Settings.ACTION_SOUND_SETTINGS)
+                                                        QuickSettingTile.MUTE_MEDIA -> toggleMuteMedia()
+                                                        QuickSettingTile.DISPLAY,
+                                                        QuickSettingTile.ADAPTIVE_BRIGHTNESS,
+                                                        QuickSettingTile.NIGHT_LIGHT,
+                                                        QuickSettingTile.SCREEN_TIMEOUT -> launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
+                                                        QuickSettingTile.DARK_MODE -> prefs.setLightTheme(!settings.isLightTheme)
+                                                        QuickSettingTile.COLOR_SCHEME -> prefs.setBwColorScheme(!settings.isBwColorScheme)
+                                                        QuickSettingTile.ROTATION -> prefs.setAllowLandscape(!settings.allowLandscape)
+                                                        QuickSettingTile.CIRCLE_ICONS -> prefs.setCircleIcons(!settings.circleIcons)
+                                                        QuickSettingTile.SHOW_LABELS -> prefs.setShowLabels(!settings.showLabels)
+                                                        QuickSettingTile.LOCATION -> launchSettingsAction(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                                                        QuickSettingTile.BATTERY -> launchSettingsAction(Intent.ACTION_POWER_USAGE_SUMMARY)
+                                                        QuickSettingTile.BATTERY_SAVER -> launchSettingsAction(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                                                        QuickSettingTile.DATA_SAVER -> launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS)
+                                                        QuickSettingTile.STORAGE -> launchSettingsAction(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+                                                        QuickSettingTile.APPS -> launchSettingsAction(Settings.ACTION_APPLICATION_SETTINGS)
+                                                        QuickSettingTile.NOTIFICATIONS -> launchSettingsAction(Settings.ACTION_SOUND_SETTINGS)
+                                                        QuickSettingTile.SECURITY -> launchSettingsAction(Settings.ACTION_SECURITY_SETTINGS)
+                                                        QuickSettingTile.PRIVACY -> launchSettingsAction(Settings.ACTION_PRIVACY_SETTINGS)
+                                                        QuickSettingTile.BIOMETRICS -> launchSettingsAction(Settings.ACTION_SECURITY_SETTINGS)
+                                                        QuickSettingTile.ACCESSIBILITY,
+                                                        QuickSettingTile.CAPTIONS -> launchSettingsAction(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                                        QuickSettingTile.DATE_TIME -> launchSettingsAction(Settings.ACTION_DATE_SETTINGS)
+                                                        QuickSettingTile.LANGUAGES -> launchSettingsAction(Settings.ACTION_LOCALE_SETTINGS)
+                                                        QuickSettingTile.CAST -> launchSettingsAction(Settings.ACTION_CAST_SETTINGS)
+                                                        QuickSettingTile.VPN -> launchSettingsAction(Settings.ACTION_VPN_SETTINGS)
+                                                        QuickSettingTile.CAMERA -> launchSafeIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+                                                        QuickSettingTile.ALARM -> launchSafeIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+                                                        QuickSettingTile.CALCULATOR -> launchSafeIntent(
+                                                            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
+                                                        )
+                                                        QuickSettingTile.CALENDAR -> launchSafeIntent(
+                                                            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR),
+                                                            CalendarContract.CONTENT_URI.toString()
+                                                        )
+                                                        QuickSettingTile.CONTACTS -> launchSafeIntent(
+                                                            Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
+                                                        )
+                                                        QuickSettingTile.GALLERY -> launchSafeIntent(
+                                                            Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                                                        )
+                                                        QuickSettingTile.FILES -> launchSafeIntent(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+                                                        QuickSettingTile.PHONE_SETTINGS -> launchSettingsAction(Settings.ACTION_SETTINGS)
+                                                        QuickSettingTile.LAUNCHER_SETTINGS -> {
+                                                            onDismiss()
+                                                            onOpenLauncherSettings()
+                                                        }
+                                                        QuickSettingTile.HOMESWAP -> openHomeSwap()
+                                                        QuickSettingTile.VOLUME_SLIDER,
+                                                        QuickSettingTile.BRIGHTNESS_SLIDER -> {}
+                                                    }
+                                                }
+                                        ) {
+                                            Icon(
+                                                imageVector = tile.icon,
+                                                contentDescription = tile.label,
+                                                tint = if (isActive) colors.background else colors.onSurface,
+                                                modifier = Modifier.size(24.dp)
                                             )
-                                            Settings.System.putInt(
-                                                context.contentResolver,
-                                                Settings.System.SCREEN_BRIGHTNESS,
-                                                target
-                                            )
-                                        } catch (_: Exception) {
+                                            if (isEditingTiles) {
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .size(18.dp)
+                                                        .clip(CircleShape)
+                                                        .background(colors.red)
+                                                ) {
+                                                    Icon(Icons.Default.Close, "Remove", tint = colors.onRed, modifier = Modifier.size(11.dp))
+                                                }
+                                            }
                                         }
                                     }
                                 }
-                            )
-                        } else if (tile != null) {
-                            val isActive = when (tile) {
-                                QuickSettingTile.FLASHLIGHT -> torchOn
-                                QuickSettingTile.MUTE_MEDIA -> volPct == 0
-                                QuickSettingTile.DARK_MODE -> !settings.isLightTheme
-                                QuickSettingTile.COLOR_SCHEME -> !settings.isBwColorScheme
-                                QuickSettingTile.ROTATION -> settings.allowLandscape
-                                QuickSettingTile.CIRCLE_ICONS -> settings.circleIcons
-                                QuickSettingTile.SHOW_LABELS -> settings.showLabels
-                                QuickSettingTile.STOPWATCH -> stopwatchRunning
-                                QuickSettingTile.POMODORO -> pomodoroRunning
-                                QuickSettingTile.BREATHE -> breathePhase > 0
-                                QuickSettingTile.DICE -> true
-                                else -> false
                             }
-                            val subtitle = when (tile) {
-                                QuickSettingTile.FLASHLIGHT -> if (torchOn) "ON" else "OFF"
-                                QuickSettingTile.MUTE_MEDIA -> if (volPct == 0) "Muted" else "$volPct%"
-                                QuickSettingTile.DARK_MODE -> if (settings.isLightTheme) "Light" else "Dark"
-                                QuickSettingTile.COLOR_SCHEME -> if (settings.isBwColorScheme) "B&W" else "Red"
-                                QuickSettingTile.ROTATION -> if (settings.allowLandscape) "Unlocked" else "Portrait"
-                                QuickSettingTile.CIRCLE_ICONS -> if (settings.circleIcons) "Circles" else "Default"
-                                QuickSettingTile.SHOW_LABELS -> if (settings.showLabels) "Shown" else "Hidden"
-                                QuickSettingTile.QUICK_NOTE -> settings.quickNoteText
-                                QuickSettingTile.WEATHER_APP -> weatherSnapshot?.let {
-                                    "${WeatherRepository.formatTemp(it.tempC, settings.weatherUseFahrenheit)} · ${it.city}"
-                                } ?: "Forecast"
-                                QuickSettingTile.DICE -> "Rolled $diceValue"
-                                QuickSettingTile.COIN -> if (coinHeads) "Heads" else "Tails"
-                                QuickSettingTile.STOPWATCH -> "%02d:%02d".format(stopwatchSec / 60, stopwatchSec % 60)
-                                QuickSettingTile.POMODORO -> "%02d:%02d".format(pomodoroSec / 60, pomodoroSec % 60)
-                                QuickSettingTile.BREATHE -> when (breathePhase) {
-                                    1 -> "Inhale"
-                                    2 -> "Hold"
-                                    3 -> "Exhale"
-                                    else -> "Tap"
-                                }
-                                QuickSettingTile.WATER_TRACKER -> "${settings.waterCups}/8 cups"
-                                QuickSettingTile.MOOD_CHECK -> listOf("Low", "Calm", "Steady", "Focused", "Peak")[settings.moodIndex.coerceIn(0, 4)]
-                                QuickSettingTile.COUNTER -> "$counterValue"
-                                else -> tile.subtitle
-                            }
-                            val tileIcon = if (tile == QuickSettingTile.FLASHLIGHT && !torchOn) {
-                                Icons.Default.FlashlightOff
-                            } else {
-                                tile.icon
-                            }
-                            AdaptiveQuickPanelTile(
-                                tile = tile,
-                                icon = tileIcon,
-                                subtitle = subtitle,
-                                active = isActive,
-                                colSpan = item.colSpan,
-                                rowSpan = item.rowSpan,
-                                diceValue = if (tile == QuickSettingTile.DICE) diceValue else null,
-                                badgeText = when (tile) {
-                                    QuickSettingTile.COIN -> if (coinHeads) "H" else "T"
-                                    QuickSettingTile.COUNTER -> "$counterValue"
-                                    QuickSettingTile.WATER_TRACKER -> "${settings.waterCups}"
-                                    QuickSettingTile.WEATHER_APP -> weatherSnapshot?.let {
-                                        WeatherRepository.formatTemp(it.tempC, settings.weatherUseFahrenheit)
-                                    }
-                                    QuickSettingTile.STOPWATCH -> if (stopwatchSec > 0) "%02d:%02d".format(stopwatchSec / 60, stopwatchSec % 60) else null
-                                    QuickSettingTile.POMODORO -> if (pomodoroRunning || pomodoroSec != 25 * 60) "%02dm".format((pomodoroSec + 59) / 60) else null
-                                    else -> null
-                                },
-                                flipCount = if (tile == QuickSettingTile.COIN) coinFlipCount else 0,
-                                spinCount = if (tile == QuickSettingTile.DICE) diceRollCount else 0,
-                                popCount = when (tile) {
-                                    QuickSettingTile.COUNTER -> counterPopCount
-                                    QuickSettingTile.WATER_TRACKER -> waterPopCount
-                                    QuickSettingTile.MOOD_CHECK -> moodPopCount
-                                    else -> 0
-                                },
-                                breathePhase = if (tile == QuickSettingTile.BREATHE) breathePhase else 0,
-                                interactive = !isEditingTiles
-                            ) {
-                                when (tile) {
-                                    QuickSettingTile.WIFI -> launchSettingsAction(Settings.ACTION_WIFI_SETTINGS)
-                                    QuickSettingTile.BLUETOOTH -> launchSettingsAction(Settings.ACTION_BLUETOOTH_SETTINGS)
-                                    QuickSettingTile.MOBILE_DATA -> launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS)
-                                    QuickSettingTile.AIRPLANE -> launchSettingsAction(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
-                                    QuickSettingTile.HOTSPOT -> launchSettingsAction(Settings.ACTION_WIRELESS_SETTINGS)
-                                    QuickSettingTile.NFC -> launchSettingsAction(Settings.ACTION_NFC_SETTINGS)
-                                    QuickSettingTile.FLASHLIGHT -> toggleTorch()
-                                    QuickSettingTile.QUICK_NOTE -> {
-                                        onDismiss()
-                                        onEditQuickNote()
-                                    }
-                                    QuickSettingTile.ESSENTIAL_SPACE,
-                                    QuickSettingTile.SCREENSHOT_SPACE -> {
-                                        onDismiss()
-                                        onOpenEssential()
-                                    }
-                                    QuickSettingTile.GLYPH_MATRIX -> {
-                                        onDismiss()
-                                        onOpenGlyph()
-                                    }
-                                    QuickSettingTile.WEATHER_APP -> {
-                                        onDismiss()
-                                        onOpenWeather()
-                                    }
-                                    QuickSettingTile.DICE -> {
-                                        diceValue = Random.nextInt(1, 7)
-                                        diceRollCount++
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    QuickSettingTile.COIN -> {
-                                        coinHeads = Random.nextBoolean()
-                                        coinFlipCount++
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                    QuickSettingTile.STOPWATCH -> stopwatchRunning = !stopwatchRunning
-                                    QuickSettingTile.POMODORO -> pomodoroRunning = !pomodoroRunning
-                                    QuickSettingTile.BREATHE -> breathePhase = (breathePhase + 1) % 4
-                                    QuickSettingTile.WATER_TRACKER -> {
-                                        prefs.setWaterCups((settings.waterCups + 1) % 9)
-                                        waterPopCount++
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                    QuickSettingTile.MOOD_CHECK -> {
-                                        prefs.setMoodIndex((settings.moodIndex + 1) % 5)
-                                        moodPopCount++
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                    QuickSettingTile.COUNTER -> {
-                                        counterValue = (counterValue + 1) % 1000
-                                        counterPopCount++
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                    QuickSettingTile.SOUND_DND -> launchSettingsAction(Settings.ACTION_SOUND_SETTINGS)
-                                    QuickSettingTile.DND -> launchSettingsAction(Settings.ACTION_SOUND_SETTINGS)
-                                    QuickSettingTile.MUTE_MEDIA -> toggleMuteMedia()
-                                    QuickSettingTile.DISPLAY -> launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
-                                    QuickSettingTile.ADAPTIVE_BRIGHTNESS -> launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
-                                    QuickSettingTile.NIGHT_LIGHT -> launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
-                                    QuickSettingTile.SCREEN_TIMEOUT -> launchSettingsAction(Settings.ACTION_DISPLAY_SETTINGS)
-                                    QuickSettingTile.DARK_MODE -> prefs.setLightTheme(!settings.isLightTheme)
-                                    QuickSettingTile.COLOR_SCHEME -> prefs.setBwColorScheme(!settings.isBwColorScheme)
-                                    QuickSettingTile.ROTATION -> prefs.setAllowLandscape(!settings.allowLandscape)
-                                    QuickSettingTile.CIRCLE_ICONS -> prefs.setCircleIcons(!settings.circleIcons)
-                                    QuickSettingTile.SHOW_LABELS -> prefs.setShowLabels(!settings.showLabels)
-                                    QuickSettingTile.LOCATION -> launchSettingsAction(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                                    QuickSettingTile.BATTERY -> launchSettingsAction(Intent.ACTION_POWER_USAGE_SUMMARY)
-                                    QuickSettingTile.BATTERY_SAVER -> launchSettingsAction(Settings.ACTION_BATTERY_SAVER_SETTINGS)
-                                    QuickSettingTile.DATA_SAVER -> launchSettingsAction(Settings.ACTION_DATA_ROAMING_SETTINGS)
-                                    QuickSettingTile.STORAGE -> launchSettingsAction(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
-                                    QuickSettingTile.APPS -> launchSettingsAction(Settings.ACTION_APPLICATION_SETTINGS)
-                                    QuickSettingTile.NOTIFICATIONS -> launchSettingsAction(Settings.ACTION_SOUND_SETTINGS)
-                                    QuickSettingTile.SECURITY -> launchSettingsAction(Settings.ACTION_SECURITY_SETTINGS)
-                                    QuickSettingTile.PRIVACY -> launchSettingsAction(Settings.ACTION_PRIVACY_SETTINGS)
-                                    QuickSettingTile.BIOMETRICS -> launchSettingsAction(Settings.ACTION_SECURITY_SETTINGS)
-                                    QuickSettingTile.ACCESSIBILITY -> launchSettingsAction(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                    QuickSettingTile.CAPTIONS -> launchSettingsAction(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                    QuickSettingTile.DATE_TIME -> launchSettingsAction(Settings.ACTION_DATE_SETTINGS)
-                                    QuickSettingTile.LANGUAGES -> launchSettingsAction(Settings.ACTION_LOCALE_SETTINGS)
-                                    QuickSettingTile.CAST -> launchSettingsAction(Settings.ACTION_CAST_SETTINGS)
-                                    QuickSettingTile.VPN -> launchSettingsAction(Settings.ACTION_VPN_SETTINGS)
-                                    QuickSettingTile.CAMERA -> launchSafeIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
-                                    QuickSettingTile.ALARM -> launchSafeIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-                                    QuickSettingTile.CALCULATOR -> launchSafeIntent(
-                                        Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
-                                    )
-                                    QuickSettingTile.CALENDAR -> launchSafeIntent(
-                                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR),
-                                        CalendarContract.CONTENT_URI.toString()
-                                    )
-                                    QuickSettingTile.CONTACTS -> launchSafeIntent(
-                                        Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
-                                    )
-                                    QuickSettingTile.GALLERY -> launchSafeIntent(
-                                        Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-                                    )
-                                    QuickSettingTile.FILES -> launchSafeIntent(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
-                                    QuickSettingTile.PHONE_SETTINGS -> launchSettingsAction(Settings.ACTION_SETTINGS)
-                                    QuickSettingTile.LAUNCHER_SETTINGS -> {
-                                        onDismiss()
-                                        onOpenLauncherSettings()
-                                    }
-                                    QuickSettingTile.HOMESWAP -> openHomeSwap()
-                                    QuickSettingTile.VOLUME_SLIDER,
-                                    QuickSettingTile.BRIGHTNESS_SLIDER -> {}
-                                }
+                            repeat(4 - rowItems.size) {
+                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
-                )
+                }
 
                 if (isEditingTiles && availableTiles.isNotEmpty()) {
                     Spacer(Modifier.height(18.dp))
@@ -918,7 +1049,7 @@ fun QuickSettingsOverlay(
                                             .clickable {
                                                 val free = findFirstFreeSlot(items, gridCols, tile.defaultColSpan, tile.defaultRowSpan)
                                                 val newItem = QuickPanelItem(
-                                                    id = "qs_${tile.id}_${System.nanoTime()}",
+                                                    id = "qs_${tile.id}_${System.currentTimeMillis()}",
                                                     tileId = tile.id,
                                                     col = free.first,
                                                     row = free.second,
@@ -926,22 +1057,22 @@ fun QuickSettingsOverlay(
                                                     rowSpan = tile.defaultRowSpan
                                                 )
                                                 prefs.setQuickSettingsItems(items + newItem)
-                                                selectedItemId = newItem.id
                                             }
-                                            .padding(horizontal = 12.dp)
+                                            .padding(horizontal = 14.dp)
                                     ) {
                                         Icon(tile.icon, null, tint = colors.onSurface, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(10.dp))
                                         Text(
                                             text = tile.label,
                                             color = colors.onSurface,
                                             fontSize = 12.sp,
                                             fontFamily = NothingSansFont,
+                                            fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Icon(Icons.Default.Add, null, tint = colors.red, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Add, "Add", tint = colors.red, modifier = Modifier.size(16.dp))
                                     }
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -950,90 +1081,6 @@ fun QuickSettingsOverlay(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-            }
-
-            // Authentic Nothing OS Bottom Footer Bar (Status Pill | Edit moved down | Settings | Red Power)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(colors.surface)
-                        .clickable { onDismiss(); onOpenLauncherSettings() }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(colors.red)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "${items.size} tiles active",
-                        color = colors.onSurface,
-                        fontSize = 12.sp,
-                        fontFamily = NothingSansFont
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Edit moved DOWN to bottom bar
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isEditingTiles) colors.red else colors.surface)
-                            .clickable {
-                                isEditingTiles = !isEditingTiles
-                                if (!isEditingTiles) selectedItemId = null
-                            }
-                    ) {
-                        Icon(
-                            imageVector = if (isEditingTiles) Icons.Default.Check else Icons.Default.Edit,
-                            contentDescription = if (isEditingTiles) "Done editing" else "Edit Quick Panel",
-                            tint = if (isEditingTiles) colors.onRed else colors.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    // Settings icon
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface)
-                            .clickable { launchSettingsAction(Settings.ACTION_SETTINGS) }
-                    ) {
-                        Icon(Icons.Default.Settings, "System Settings", tint = colors.onSurface, modifier = Modifier.size(18.dp))
-                    }
-
-                    // Non-functional Nothing Red Power icon (system power menu cannot be triggered by 3P launcher)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface)
-                            .clickable {
-                                Toast.makeText(
-                                    context,
-                                    "Power menu requires system privileges",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                    ) {
-                        Icon(Icons.Default.PowerSettingsNew, "Power", tint = colors.red, modifier = Modifier.size(18.dp))
-                    }
-                }
             }
 
             // Finger-following swipe-up dismiss handle at bottom
@@ -1772,3 +1819,120 @@ private fun resolveQuickGridCollisions(
     }
     return placed
 }
+
+@Composable
+private fun QuickPanelWidePillTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = NothingTheme.colors
+    val containerBg = if (active) colors.onSurface else colors.surface
+    val contentTint = if (active) colors.background else colors.onSurface
+    val subTint = if (active) colors.background.copy(alpha = 0.72f) else colors.muted
+    val borderCol = if (!active && (colors.surfaceStyle == "lucent" || colors.isLight)) colors.hairline else Color.Transparent
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(60.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(containerBg)
+            .then(if (borderCol != Color.Transparent) Modifier.border(1.dp, borderCol, RoundedCornerShape(30.dp)) else Modifier)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = title,
+            tint = contentTint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = contentTint,
+                fontSize = 13.sp,
+                fontFamily = NothingSansFont,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = subTint,
+                fontSize = 11.sp,
+                fontFamily = NothingSansFont,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun NothingVerticalPillSlider(
+    icon: ImageVector,
+    contentDescription: String,
+    value: Float,
+    minVal: Int,
+    maxVal: Int,
+    enabled: Boolean = true,
+    onIconClick: (() -> Unit)? = null,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = NothingTheme.colors
+    val norm = ((value - minVal) / (maxVal - minVal).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val latestOnVal by rememberUpdatedState(onValueChange)
+    val borderCol = if (colors.surfaceStyle == "lucent" || colors.isLight) colors.hairline else Color.Transparent
+
+    BoxWithConstraints(
+        modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.48f }
+            .clip(RoundedCornerShape(30.dp))
+            .background(colors.surface)
+            .then(if (borderCol != Color.Transparent) Modifier.border(1.dp, borderCol, RoundedCornerShape(30.dp)) else Modifier)
+            .pointerInput(minVal, maxVal) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val h = size.height.toFloat().coerceAtLeast(1f)
+                    val frac = (1f - (down.position.y / h)).coerceIn(0f, 1f)
+                    latestOnVal(minVal + frac * (maxVal - minVal))
+                    down.consume()
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!ch.pressed) break
+                        val f = (1f - (ch.position.y / h)).coerceIn(0f, 1f)
+                        latestOnVal(minVal + f * (maxVal - minVal))
+                        ch.consume()
+                    }
+                }
+            }
+    ) {
+        val fillFrac = norm.coerceIn(0.08f, 1f)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(fillFrac)
+                .background(if (enabled) colors.onSurface else colors.muted.copy(alpha = 0.55f))
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled && fillFrac > 0.22f) colors.background else colors.onSurface,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 14.dp)
+                .size(20.dp)
+                .then(if (onIconClick != null) Modifier.clickable(onClick = onIconClick) else Modifier)
+        )
+    }
+}
+

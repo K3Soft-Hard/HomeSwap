@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.ui.draw.blur
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -88,6 +89,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material.icons.filled.Search
+import com.pk3ju.nothinglauncher.data.BuiltInWidgetType
+import com.pk3ju.nothinglauncher.ui.components.ExpandableWidgetModal
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -180,6 +186,13 @@ fun LauncherHomeScreen(
     var isEssentialOpen by remember { mutableStateOf(false) }
     var isWidgetPickerOpen by remember { mutableStateOf(false) }
     var isWallpaperQuickSheetOpen by remember { mutableStateOf(false) }
+    var showHomeLongPressMenu by remember { mutableStateOf(false) }
+    var isWallpaperStudioOpen by remember { mutableStateOf(false) }
+    var isCustomisationHubOpen by remember { mutableStateOf(false) }
+    var isThemesOpen by remember { mutableStateOf(false) }
+    var settingsInitialSection by remember { mutableStateOf("hub") }
+    var drawerForceSearch by remember { mutableStateOf(false) }
+    var expandedWidgetPair by remember { mutableStateOf<Pair<BuiltInWidgetType, String>?>(null) }
     var isNoteEditorOpen by remember { mutableStateOf(false) }
     var isGlyphEditorOpen by remember { mutableStateOf(false) }
     var isGlyphTimerDialogOpen by remember { mutableStateOf(false) }
@@ -340,8 +353,14 @@ fun LauncherHomeScreen(
             }
         }
 
+        fun openDrawerWithSearch() {
+            drawerForceSearch = true
+            openDrawerAnimated()
+        }
+
         fun closeDrawerAnimated() {
             dockReplaceSlot = null
+            drawerForceSearch = false
             scope.launch {
                 drawerOffsetY.animateTo(
                     screenHeightPx,
@@ -402,6 +421,11 @@ fun LauncherHomeScreen(
 
         BackHandler(
             enabled = isEditMode ||
+                showHomeLongPressMenu ||
+                isWallpaperStudioOpen ||
+                isCustomisationHubOpen ||
+                isThemesOpen ||
+                expandedWidgetPair != null ||
                 selectedItemId != null ||
                 isWidgetPickerOpen ||
                 isWallpaperQuickSheetOpen ||
@@ -421,12 +445,16 @@ fun LauncherHomeScreen(
         ) {
             when {
                 pendingDeletePage != null -> pendingDeletePage = null
+                expandedWidgetPair != null -> expandedWidgetPair = null
                 expandedFolderId != null -> expandedFolderId = null
                 isNoteEditorOpen -> isNoteEditorOpen = false
                 isGlyphTimerDialogOpen -> isGlyphTimerDialogOpen = false
                 isGlyphEditorOpen -> isGlyphEditorOpen = false
                 isCommunityOpen -> isCommunityOpen = false
                 isPlaygroundOpen -> isPlaygroundOpen = false
+                isThemesOpen -> isThemesOpen = false
+                isWallpaperStudioOpen -> isWallpaperStudioOpen = false
+                isCustomisationHubOpen -> isCustomisationHubOpen = false
                 isWallpaperQuickSheetOpen -> isWallpaperQuickSheetOpen = false
                 isWidgetPickerOpen -> isWidgetPickerOpen = false
                 isWeatherOpen -> isWeatherOpen = false
@@ -434,6 +462,7 @@ fun LauncherHomeScreen(
                 isQsVisible -> closeQsAnimated()
                 isSettingsOpen -> isSettingsOpen = false
                 isDrawerVisible -> closeDrawerAnimated()
+                showHomeLongPressMenu -> showHomeLongPressMenu = false
                 selectedItemId != null -> selectedItemId = null
                 isEditMode -> isEditMode = false
                 currentLogicalPage != settings.mainPage -> {
@@ -442,12 +471,14 @@ fun LauncherHomeScreen(
             }
         }
 
-        // Background Wallpaper Layer (supports System Wallpaper, Nothing Presets, and Launcher-Only Custom Photo)
+        // Background Wallpaper Layer (supports System Wallpaper, Nothing Presets, Atmosphere blur, and Glass fluted effect)
         LauncherWallpaperLayer(
             preset = settings.wallpaperPreset,
             isLight = settings.isLightTheme,
             customBitmap = wallpaperBitmap,
-            dimAlpha = settings.wallpaperDimAlpha
+            dimAlpha = settings.wallpaperDimAlpha,
+            atmosphere = settings.wallpaperAtmosphere,
+            glass = settings.wallpaperGlass
         )
 
         // Full-Screen Home Column (single clean gesture hierarchy)
@@ -619,14 +650,17 @@ fun LauncherHomeScreen(
                                         scope.launch { animateToLogicalPage(newPageIdx) }
                                     }
                                 )
-                                if (settings.pageCount > 1) {
-                                    MiniEditPill(
-                                        icon = Icons.Default.DeleteOutline,
-                                        label = "DEL",
-                                        active = false,
-                                        onClick = { pendingDeletePage = currentLogicalPage }
-                                    )
-                                }
+                                val canDeletePage = settings.pageCount > 1
+                                MiniEditPill(
+                                    icon = Icons.Default.DeleteOutline,
+                                    label = "Delete",
+                                    active = false,
+                                    onClick = {
+                                        if (canDeletePage) {
+                                            pendingDeletePage = currentLogicalPage
+                                        }
+                                    }
+                                )
                             }
 
                             Row(
@@ -731,7 +765,11 @@ fun LauncherHomeScreen(
                         appWidgetHost = widgetController.appWidgetHost,
                         onEmptySpaceLongPress = {
                             selectedItemId = null
-                            isEditMode = !isEditMode
+                            if (isEditMode) {
+                                isEditMode = false
+                            } else {
+                                showHomeLongPressMenu = true
+                            }
                         },
                         onSelectItem = { id -> selectedItemId = id },
                         onDragStateChanged = { dragging, overRemove ->
@@ -742,17 +780,25 @@ fun LauncherHomeScreen(
                             prefs.moveOrMergeItem(itemId, pageIndex, targetCol, targetRow, allowMerge)
                         },
                         onEdgePageFlip = { itemId, direction ->
-                            val target = if (isLooping) {
-                                (pageIndex + direction + safePageCount) % safePageCount
-                            } else {
-                                (pageIndex + direction).coerceIn(0, (settings.pageCount - 1).coerceAtLeast(0))
-                            }
-                            if (target != pageIndex) {
-                                prefs.moveItemToPage(itemId, target)
+                            if (direction > 0 && pageIndex == settings.pageCount - 1 && !isLooping && settings.pageCount < 10) {
+                                val newPageIdx = settings.pageCount
+                                prefs.addPage()
+                                prefs.moveItemToPage(itemId, newPageIdx)
                                 selectedItemId = itemId
-                                scope.launch {
-                                    val nextVirtual = (virtualPage + direction).coerceIn(0, (if (isLooping) safePageCount * 1000 else safePageCount) - 1)
-                                    pagerState.animateScrollToPage(nextVirtual)
+                                scope.launch { pagerState.animateScrollToPage(newPageIdx) }
+                            } else {
+                                val target = if (isLooping) {
+                                    (pageIndex + direction + safePageCount) % safePageCount
+                                } else {
+                                    (pageIndex + direction).coerceIn(0, (settings.pageCount - 1).coerceAtLeast(0))
+                                }
+                                if (target != pageIndex) {
+                                    prefs.moveItemToPage(itemId, target)
+                                    selectedItemId = itemId
+                                    scope.launch {
+                                        val nextVirtual = (virtualPage + direction).coerceIn(0, (if (isLooping) safePageCount * 1000 else safePageCount) - 1)
+                                        pagerState.animateScrollToPage(nextVirtual)
+                                    }
                                 }
                             }
                         },
@@ -794,7 +840,8 @@ fun LauncherHomeScreen(
                                 else -> isGlyphEditorOpen = true
                             }
                         },
-                        onSetWidgetGlyph = prefs::setWidgetGlyph
+                        onSetWidgetGlyph = prefs::setWidgetGlyph,
+                        onExpandWidget = { wType, wId -> expandedWidgetPair = wType to wId }
                     )
                 }
             }
@@ -900,14 +947,20 @@ fun LauncherHomeScreen(
                         }
                     }
 
-                    // Real System Google Search Widget Below Dock Apps (if installed, with clean fallback)
+                    // Dock Search Bar: App search (Nothing magnifying glass pill) or Google search
                     if (settings.showDockSearchBar) {
                         Spacer(Modifier.height(10.dp))
-                        SystemGoogleDockWidget(
-                            savedWidgetId = settings.dockQsbWidgetId,
-                            widgetController = widgetController,
-                            onWidgetIdBound = prefs::setDockQsbWidgetId
-                        )
+                        if (settings.searchBarMode == LauncherPrefs.SEARCH_MODE_GOOGLE) {
+                            SystemGoogleDockWidget(
+                                savedWidgetId = settings.dockQsbWidgetId,
+                                widgetController = widgetController,
+                                onWidgetIdBound = prefs::setDockQsbWidgetId
+                            )
+                        } else {
+                            NothingDockAppSearchPill(
+                                onClick = { openDrawerWithSearch() }
+                            )
+                        }
                     }
                 }
             }
@@ -960,6 +1013,8 @@ fun LauncherHomeScreen(
             AppDrawerOverlay(
                 apps = visibleApps,
                 settings = settings,
+                isDrawerOpen = isDrawerVisible,
+                forceFocusSearch = drawerForceSearch,
                 pickModeLabel = if (dockReplaceSlot != null) "Select dock app" else null,
                 onToggleViewMode = prefs::setDrawerGridMode,
                 onToggleSortMode = prefs::setDrawerSortMode,
@@ -982,10 +1037,19 @@ fun LauncherHomeScreen(
                         openDrawerAnimated()
                     }
                 },
+                onOpenDrawerSettings = {
+                    settingsInitialSection = "app_drawer"
+                    isSettingsOpen = true
+                },
                 onDismiss = { closeDrawerAnimated() },
                 modifier = Modifier
                     .offset { IntOffset(0, drawerOffsetY.value.roundToInt()) }
-                    .alpha(0.35f + 0.65f * progress)
+                    .graphicsLayer {
+                        val s = 0.96f + 0.04f * progress
+                        scaleX = s
+                        scaleY = s
+                        alpha = 0.35f + 0.65f * progress
+                    }
             )
         }
 
@@ -1084,6 +1148,133 @@ fun LauncherHomeScreen(
             )
         }
 
+        // Authentic Nothing OS Hold-to-Edit Menu: 3 separate stacked full-pill dark buttons over dimmed home screen
+        AnimatedVisibility(
+            visible = showHomeLongPressMenu,
+            enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.94f, animationSpec = tween(180)),
+            exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.94f, animationSpec = tween(140))
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { showHomeLongPressMenu = false }
+                    .padding(horizontal = 24.dp)
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .widthIn(max = 360.dp)
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {}
+                ) {
+                    HomeLongPressPillButton(
+                        icon = Icons.Default.Tune,
+                        label = "Home settings",
+                        staggerIndex = 0,
+                        onClick = {
+                            showHomeLongPressMenu = false
+                            isSettingsOpen = true
+                        }
+                    )
+                    HomeLongPressPillButton(
+                        icon = Icons.Default.Widgets,
+                        label = "Widgets",
+                        staggerIndex = 1,
+                        onClick = {
+                            showHomeLongPressMenu = false
+                            isWidgetPickerOpen = true
+                        }
+                    )
+                    HomeLongPressPillButton(
+                        icon = Icons.Default.Image,
+                        label = "Customisation",
+                        staggerIndex = 2,
+                        onClick = {
+                            showHomeLongPressMenu = false
+                            isCustomisationHubOpen = true
+                        }
+                    )
+                    HomeLongPressPillButton(
+                        icon = Icons.Default.CenterFocusWeak,
+                        label = "Arrange",
+                        staggerIndex = 3,
+                        onClick = {
+                            showHomeLongPressMenu = false
+                            isEditMode = true
+                        }
+                    )
+                }
+            }
+        }
+
+        // Customisation Hub screen (Wallpaper, Themes, Built-in Wallpapers, Icon pack, AI Wallpaper)
+        AnimatedVisibility(
+            visible = isCustomisationHubOpen,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 16 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 16 }
+        ) {
+            CustomisationHubOverlay(
+                settings = settings,
+                prefs = prefs,
+                customBitmap = wallpaperBitmap,
+                onOpenWallpaperStudio = { isWallpaperStudioOpen = true },
+                onOpenThemes = { isThemesOpen = true },
+                onOpenLayoutSettings = {
+                    settingsInitialSection = "launcher"
+                    isSettingsOpen = true
+                },
+                onPickCustomPhoto = { quickWallpaperPicker.launch(arrayOf("image/*")) },
+                onBack = { isCustomisationHubOpen = false }
+            )
+        }
+
+        // Dedicated Themes screen (Lucent / Classic / Dynamic, Dark theme, Colour, Home-only icons)
+        AnimatedVisibility(
+            visible = isThemesOpen,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 16 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 16 }
+        ) {
+            ThemesOverlay(
+                settings = settings,
+                prefs = prefs,
+                customBitmap = wallpaperBitmap,
+                onBack = { isThemesOpen = false }
+            )
+        }
+
+        // Expandable Animated Widget Modal (Timer, Focus/Pomodoro, Stopwatch)
+        ExpandableWidgetModal(
+            visible = expandedWidgetPair != null,
+            widgetType = expandedWidgetPair?.first,
+            widgetId = expandedWidgetPair?.second.orEmpty(),
+            onDismiss = { expandedWidgetPair = null }
+        )
+
+        // Dedicated "Set wallpaper on" screen (Home screen only, Atmosphere & Glass toggles)
+        AnimatedVisibility(
+            visible = isWallpaperStudioOpen,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 16 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 16 }
+        ) {
+            WallpaperStudioOverlay(
+                settings = settings,
+                prefs = prefs,
+                customBitmap = wallpaperBitmap,
+                onPickCustomPhoto = { quickWallpaperPicker.launch(arrayOf("image/*")) },
+                onEditHomeLayout = { isEditMode = true },
+                onBack = { isWallpaperStudioOpen = false }
+            )
+        }
+
         // 1. Authentic Nothing OS 4.1 Settings App Overlay
         AnimatedVisibility(
             visible = isSettingsOpen,
@@ -1094,10 +1285,12 @@ fun LauncherHomeScreen(
                 settings = settings,
                 prefs = prefs,
                 allApps = allApps,
+                initialSection = settingsInitialSection,
                 onEditHome = { isEditMode = true },
                 onOpenWidgetSheet = { isWidgetPickerOpen = true },
                 onOpenGlyphHub = {
                     isSettingsOpen = false
+                    settingsInitialSection = "hub"
                     isGlyphEditorOpen = true
                 },
                 onResetLayout = {
@@ -1107,7 +1300,10 @@ fun LauncherHomeScreen(
                     selectedItemId = null
                     prefs.resetHomeLayout(appRepository.pickDefaultFavorites(allApps, 20))
                 },
-                onBack = { isSettingsOpen = false }
+                onBack = {
+                    isSettingsOpen = false
+                    settingsInitialSection = "hub"
+                }
             )
         }
 
@@ -1443,94 +1639,294 @@ private fun QuickNoteEditorDialog(
 }
 
 @Composable
+private fun NothingDockAppSearchPill(
+    onClick: () -> Unit
+) {
+    val colors = NothingTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
+        label = "dockSearchScale"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(colors.surface)
+            .border(1.dp, colors.hairline, CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(horizontal = 18.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Search,
+            contentDescription = "Search apps",
+            tint = colors.onSurface,
+            modifier = Modifier.size(19.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "Search",
+            color = colors.muted,
+            fontSize = 14.sp,
+            fontFamily = NothingSansFont
+        )
+    }
+}
+
+@Composable
+private fun HomeLongPressPillButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    staggerIndex: Int = 0,
+    onClick: () -> Unit
+) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(staggerIndex * 36L)
+        visible = true
+    }
+    val enterScale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.88f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "pillEnterScale"
+    )
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(160),
+        label = "pillEnterAlpha"
+    )
+    val enterOffsetY by animateFloatAsState(
+        targetValue = if (visible) 0f else 22f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        label = "pillEnterY"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
+        label = "pillPressScale"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .graphicsLayer {
+                scaleX = enterScale * pressScale
+                scaleY = enterScale * pressScale
+                alpha = enterAlpha
+                translationY = enterOffsetY
+            }
+            .clip(CircleShape)
+            .background(Color(0xFF181818))
+            .border(1.dp, Color(0xFF2C2C2C), CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(horizontal = 20.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(20.dp)
+        )
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 15.sp,
+            fontFamily = NothingSansFont,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.align(Alignment.Center)
+        )
+    }
+}
+
+@Composable
 private fun LauncherWallpaperLayer(
     preset: String,
     isLight: Boolean,
     customBitmap: Bitmap?,
-    dimAlpha: Float
+    dimAlpha: Float,
+    atmosphere: Boolean = false,
+    glass: Boolean = false
 ) {
-    when {
-        preset == LauncherPrefs.WALLPAPER_SYSTEM -> {
-            // Transparent so the real Android system / live wallpaper shines through!
-            if (dimAlpha > 0f) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
-            }
+    val stripeWidthDp = 14f
+    val oddStripesShape = remember(stripeWidthDp) { flutedOddStripesShape(stripeWidthDp) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Base layer: sharp (or Atmosphere-blurred)
+        LauncherWallpaperContent(
+            preset = preset,
+            isLight = isLight,
+            customBitmap = customBitmap,
+            dimAlpha = dimAlpha,
+            blurDp = if (atmosphere) 26f else 0f
+        )
+
+        if (atmosphere) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF102033).copy(alpha = 0.24f),
+                                Color.Black.copy(alpha = 0.30f),
+                                Color(0xFF0A1220).copy(alpha = 0.34f)
+                            )
+                        )
+                    )
+            )
         }
-        preset == LauncherPrefs.WALLPAPER_CUSTOM && customBitmap != null -> {
-            Image(
-                bitmap = customBitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+
+        // Glass layer: ONLY odd stripes are blurred + cool blue-tinted + 1dp boundary highlight; even stripes stay sharp
+        if (glass) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(oddStripesShape)
+            ) {
+                LauncherWallpaperContent(
+                    preset = preset,
+                    isLight = isLight,
+                    customBitmap = customBitmap,
+                    dimAlpha = dimAlpha,
+                    blurDp = if (atmosphere) 32f else 22f
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF1E4B7A).copy(alpha = 0.26f),
+                                    Color(0xFF336BA3).copy(alpha = 0.20f),
+                                    Color(0xFF0F2640).copy(alpha = 0.28f)
+                                )
+                            )
+                        )
+                )
+            }
+            FlutedGlassStripeHighlights(
+                stripeWidthDp = stripeWidthDp,
                 modifier = Modifier.fillMaxSize()
             )
-            if (dimAlpha > 0f) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
-            }
         }
-        preset == LauncherPrefs.WALLPAPER_GLASS -> {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                if (isLight) {
-                    // Authentic Nothing Light Ceramic Glass wallpaper
-                    drawRect(Brush.verticalGradient(listOf(Color(0xFFF5F5F8), Color(0xFFE5E6EC), Color(0xFFF1F1F5))))
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFFFFFF), Color(0xFFDCDDE6), Color.Transparent),
-                            center = Offset(size.width * 0.62f, size.height * 0.36f),
-                            radius = size.minDimension * 0.68f
-                        ),
-                        radius = size.minDimension * 0.68f,
-                        center = Offset(size.width * 0.62f, size.height * 0.36f)
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFD2D4DF), Color(0xFFE8E9F0), Color.Transparent),
-                            center = Offset(size.width * 0.32f, size.height * 0.72f),
-                            radius = size.minDimension * 0.56f
-                        ),
-                        radius = size.minDimension * 0.56f,
-                        center = Offset(size.width * 0.32f, size.height * 0.72f)
-                    )
-                } else {
-                    drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1013), Color(0xFF1F2227), Color(0xFF0A0B0D))))
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF5A5F68), Color(0xFF23262B), Color.Transparent),
-                            center = Offset(size.width * 0.62f, size.height * 0.36f),
-                            radius = size.minDimension * 0.68f
-                        ),
-                        radius = size.minDimension * 0.68f,
-                        center = Offset(size.width * 0.62f, size.height * 0.36f)
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF42464E), Color(0xFF17191D), Color.Transparent),
-                            center = Offset(size.width * 0.32f, size.height * 0.72f),
-                            radius = size.minDimension * 0.56f
-                        ),
-                        radius = size.minDimension * 0.56f,
-                        center = Offset(size.width * 0.32f, size.height * 0.72f)
-                    )
+    }
+}
+
+@Composable
+private fun LauncherWallpaperContent(
+    preset: String,
+    isLight: Boolean,
+    customBitmap: Bitmap?,
+    dimAlpha: Float,
+    blurDp: Float
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (blurDp > 0f) Modifier.blur(blurDp.dp) else Modifier)
+    ) {
+        when {
+            preset == LauncherPrefs.WALLPAPER_SYSTEM -> {
+                if (dimAlpha > 0f) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
                 }
             }
-        }
-        preset == LauncherPrefs.WALLPAPER_DOTS -> {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawRect(color = if (isLight) Color(0xFFF3F3F6) else Color(0xFF0B0B0D))
-                val spacing = 22.dp.toPx()
-                val dotRadius = 1.2.dp.toPx()
-                val dotColor = if (isLight) Color.Black.copy(alpha = 0.11f) else Color.White.copy(alpha = 0.08f)
-                var y = spacing
-                while (y < size.height) {
-                    var x = spacing
-                    while (x < size.width) {
-                        drawCircle(dotColor, dotRadius, Offset(x, y))
-                        x += spacing
+            preset == LauncherPrefs.WALLPAPER_CUSTOM && customBitmap != null -> {
+                Image(
+                    bitmap = customBitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (dimAlpha > 0f) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
+                }
+            }
+            preset == LauncherPrefs.WALLPAPER_GLASS -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (isLight) {
+                        drawRect(Brush.verticalGradient(listOf(Color(0xFFF5F5F8), Color(0xFFE5E6EC), Color(0xFFF1F1F5))))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFFFFFFFF), Color(0xFFDCDDE6), Color.Transparent),
+                                center = Offset(size.width * 0.62f, size.height * 0.36f),
+                                radius = size.minDimension * 0.68f
+                            ),
+                            radius = size.minDimension * 0.68f,
+                            center = Offset(size.width * 0.62f, size.height * 0.36f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFFD2D4DF), Color(0xFFE8E9F0), Color.Transparent),
+                                center = Offset(size.width * 0.32f, size.height * 0.72f),
+                                radius = size.minDimension * 0.56f
+                            ),
+                            radius = size.minDimension * 0.56f,
+                            center = Offset(size.width * 0.32f, size.height * 0.72f)
+                        )
+                    } else {
+                        drawRect(Brush.verticalGradient(listOf(Color(0xFF0E1013), Color(0xFF1F2227), Color(0xFF0A0B0D))))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFF5A5F68), Color(0xFF23262B), Color.Transparent),
+                                center = Offset(size.width * 0.62f, size.height * 0.36f),
+                                radius = size.minDimension * 0.68f
+                            ),
+                            radius = size.minDimension * 0.68f,
+                            center = Offset(size.width * 0.62f, size.height * 0.36f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFF42464E), Color(0xFF17191D), Color.Transparent),
+                                center = Offset(size.width * 0.32f, size.height * 0.72f),
+                                radius = size.minDimension * 0.56f
+                            ),
+                            radius = size.minDimension * 0.56f,
+                            center = Offset(size.width * 0.32f, size.height * 0.72f)
+                        )
                     }
-                    y += spacing
                 }
             }
+            preset == LauncherPrefs.WALLPAPER_DOTS -> {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(color = if (isLight) Color(0xFFF3F3F6) else Color(0xFF0B0B0D))
+                    val spacing = 22.dp.toPx()
+                    val dotRadius = 1.2.dp.toPx()
+                    val dotColor = if (isLight) Color.Black.copy(alpha = 0.11f) else Color.White.copy(alpha = 0.08f)
+                    var y = spacing
+                    while (y < size.height) {
+                        var x = spacing
+                        while (x < size.width) {
+                            drawCircle(dotColor, dotRadius, Offset(x, y))
+                            x += spacing
+                        }
+                        y += spacing
+                    }
+                }
+            }
+            else -> Box(Modifier.fillMaxSize().background(if (isLight) Color(0xFFF7F7FA) else NothingPalette.Black))
         }
-        else -> Box(Modifier.fillMaxSize().background(if (isLight) Color(0xFFF7F7FA) else NothingPalette.Black))
     }
 }
 

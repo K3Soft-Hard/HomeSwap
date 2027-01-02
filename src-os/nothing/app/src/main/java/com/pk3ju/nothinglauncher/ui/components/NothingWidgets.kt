@@ -122,6 +122,7 @@ fun RenderBuiltInWidget(
     onOpenSettings: () -> Unit = {},
     onOpenGlyphEditor: () -> Unit = {},
     onGlyphWidgetTap: (widgetId: String, currentDesign: com.pk3ju.nothinglauncher.data.GlyphDesign) -> Unit = { _, _ -> onOpenGlyphEditor() },
+    onExpandWidget: (BuiltInWidgetType, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -155,9 +156,9 @@ fun RenderBuiltInWidget(
             BuiltInWidgetType.WEEKEND_COUNTDOWN -> WeekendCountdownWidget()
 
             // TOOLS & SENSORS (10)
-            BuiltInWidgetType.STOPWATCH -> StopwatchWidget()
-            BuiltInWidgetType.COUNTDOWN -> CountdownWidget()
-            BuiltInWidgetType.POMODORO -> PomodoroWidget()
+            BuiltInWidgetType.STOPWATCH -> StopwatchWidget(widgetId) { onExpandWidget(BuiltInWidgetType.STOPWATCH, widgetId) }
+            BuiltInWidgetType.COUNTDOWN -> CountdownWidget(widgetId) { onExpandWidget(BuiltInWidgetType.COUNTDOWN, widgetId) }
+            BuiltInWidgetType.POMODORO -> PomodoroWidget(widgetId) { onExpandWidget(BuiltInWidgetType.POMODORO, widgetId) }
             BuiltInWidgetType.BREATHE_BOX -> BreatheBoxWidget()
             BuiltInWidgetType.COMPASS -> LiveCompassWidget()
             BuiltInWidgetType.BUBBLE_LEVEL -> BubbleLevelWidget()
@@ -578,26 +579,25 @@ private fun YearProgressWidget() {
     DotProgressCard(label = "YR D$dayOfYear", percent = pct, accent = NothingPalette.Red)
 }
 
-// 9. STOPWATCH
+// 9. STOPWATCH (tap to expand into animated Nothing OS modal popup)
 @Composable
-private fun StopwatchWidget() {
+private fun StopwatchWidget(widgetId: String = "", onExpand: () -> Unit = {}) {
     val c = NothingTheme.colors
-    var running by remember { mutableStateOf(false) }
-    var elapsedMs by remember { mutableLongStateOf(0L) }
+    val state = remember(widgetId) { InteractiveWidgetRegistry.stopwatch(widgetId) }
 
-    LaunchedEffect(running) {
+    LaunchedEffect(state.running) {
         var last = SystemClock.elapsedRealtime()
-        while (running) {
+        while (state.running) {
             delay(100L)
             val now = SystemClock.elapsedRealtime()
-            elapsedMs += (now - last)
+            state.elapsedMs += (now - last)
             last = now
         }
     }
 
-    val secs = (elapsedMs / 1000) % 60
-    val mins = (elapsedMs / 60000) % 60
-    val tenths = (elapsedMs / 100) % 10
+    val secs = (state.elapsedMs / 1000) % 60
+    val mins = (state.elapsedMs / 60000) % 60
+    val tenths = (state.elapsedMs / 100) % 10
     val formatted = String.format(Locale.US, "%02d:%02d.%d", mins, secs, tenths)
 
     Row(
@@ -607,43 +607,51 @@ private fun StopwatchWidget() {
             .fillMaxSize()
             .clip(RoundedCornerShape(26.dp))
             .background(TileBg)
-            .padding(horizontal = 14.dp)
+            .clickable(onClick = onExpand)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Column {
-            Text("STOPWATCH", color = c.muted, fontSize = 8.sp, fontFamily = NothingDotFont, letterSpacing = 1.sp)
-            Text(formatted, color = c.onSurface, fontSize = 15.sp, fontFamily = NothingDotFont, fontWeight = FontWeight.SemiBold)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MiniRoundBtn(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, active = running) {
-                running = !running
+        Column(verticalArrangement = Arrangement.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (state.running) c.red else c.muted)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("STOPWATCH", color = c.muted, fontSize = 9.sp, fontFamily = NothingDotFont, letterSpacing = 1.sp)
             }
-            MiniRoundBtn(Icons.Default.Refresh, active = false) {
-                running = false
-                elapsedMs = 0L
-            }
+            Spacer(Modifier.height(4.dp))
+            Text(formatted, color = c.onSurface, fontSize = 20.sp, fontFamily = NothingDotFont, fontWeight = FontWeight.SemiBold)
         }
+        Text(
+            text = if (state.running) "LIVE" else "TAP",
+            color = if (state.running) c.red else c.muted,
+            fontSize = 9.sp,
+            fontFamily = NothingDotFont,
+            letterSpacing = 1.sp
+        )
     }
 }
 
-// 10. COUNTDOWN
+// 10. COUNTDOWN (tap to expand into animated Nothing OS modal popup)
 @Composable
-private fun CountdownWidget() {
+private fun CountdownWidget(widgetId: String = "", onExpand: () -> Unit = {}) {
     val c = NothingTheme.colors
-    var presetIdx by remember { mutableIntStateOf(1) }
-    val presets = listOf(60, 300, 600)
-    var remainingSec by remember { mutableIntStateOf(presets[presetIdx]) }
-    var running by remember { mutableStateOf(false) }
+    val state = remember(widgetId) { InteractiveWidgetRegistry.countdown(widgetId) }
 
-    LaunchedEffect(running) {
-        while (running && remainingSec > 0) {
+    LaunchedEffect(state.running) {
+        while (state.running && state.remainingSec > 0) {
             delay(1000L)
-            remainingSec = (remainingSec - 1).coerceAtLeast(0)
-            if (remainingSec == 0) running = false
+            state.remainingSec = (state.remainingSec - 1).coerceAtLeast(0)
+            if (state.remainingSec == 0) state.running = false
         }
     }
 
-    val m = remainingSec / 60
-    val s = remainingSec % 60
+    val m = state.remainingSec / 60
+    val s = state.remainingSec % 60
+    val progress = if (state.totalSec > 0) state.remainingSec.toFloat() / state.totalSec.toFloat() else 0f
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -651,48 +659,53 @@ private fun CountdownWidget() {
             .fillMaxSize()
             .clip(RoundedCornerShape(26.dp))
             .background(TileBg)
-            .padding(horizontal = 14.dp)
+            .clickable(onClick = onExpand)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Column(
-            modifier = Modifier.clickable {
-                if (!running) {
-                    presetIdx = (presetIdx + 1) % presets.size
-                    remainingSec = presets[presetIdx]
-                }
+        Column(verticalArrangement = Arrangement.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (state.running) c.red else c.muted)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("TIMER", color = c.red, fontSize = 9.sp, fontFamily = NothingDotFont, letterSpacing = 1.sp)
             }
-        ) {
-            Text("TIMER", color = NothingPalette.Red, fontSize = 8.sp, fontFamily = NothingDotFont, letterSpacing = 1.sp)
-            Text(String.format(Locale.US, "%02d:%02d", m, s), color = c.onSurface, fontSize = 16.sp, fontFamily = NothingDotFont, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = String.format(Locale.US, "%02d:%02d", m, s),
+                color = c.onSurface,
+                fontSize = 20.sp,
+                fontFamily = NothingDotFont,
+                fontWeight = FontWeight.SemiBold
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MiniRoundBtn(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, active = running) {
-                if (remainingSec == 0) remainingSec = presets[presetIdx]
-                running = !running
-            }
-            MiniRoundBtn(Icons.Default.Refresh, active = false) {
-                running = false
-                remainingSec = presets[presetIdx]
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp)) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawArc(c.surfaceElevated, -90f, 360f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                drawArc(c.red, -90f, 360f * progress, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
         }
     }
 }
 
-// 11. POMODORO
+// 11. POMODORO (tap to expand into animated Nothing OS modal popup)
 @Composable
-private fun PomodoroWidget() {
+private fun PomodoroWidget(widgetId: String = "", onExpand: () -> Unit = {}) {
     val c = NothingTheme.colors
-    var remainingSec by remember { mutableIntStateOf(25 * 60) }
-    var running by remember { mutableStateOf(false) }
+    val state = remember(widgetId) { InteractiveWidgetRegistry.pomodoro(widgetId) }
 
-    LaunchedEffect(running) {
-        while (running && remainingSec > 0) {
+    LaunchedEffect(state.running) {
+        while (state.running && state.remainingSec > 0) {
             delay(1000L)
-            remainingSec = (remainingSec - 1).coerceAtLeast(0)
-            if (remainingSec == 0) running = false
+            state.remainingSec = (state.remainingSec - 1).coerceAtLeast(0)
+            if (state.remainingSec == 0) state.running = false
         }
     }
 
-    val progress = remainingSec / (25f * 60f)
+    val progress = if (state.totalSec > 0) state.remainingSec.toFloat() / state.totalSec.toFloat() else 0f
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -700,29 +713,36 @@ private fun PomodoroWidget() {
             .fillMaxSize()
             .clip(RoundedCornerShape(26.dp))
             .background(TileBg)
+            .clickable(onClick = onExpand)
             .padding(14.dp)
     ) {
-        Text("FOCUS 25M", color = c.muted, fontSize = 9.sp, fontFamily = NothingDotFont, letterSpacing = 1.3.sp)
+        Text(
+            text = "FOCUS ${state.totalSec / 60}M",
+            color = if (state.running) c.red else c.muted,
+            fontSize = 9.sp,
+            fontFamily = NothingDotFont,
+            letterSpacing = 1.3.sp
+        )
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawArc(c.surfaceElevated, -90f, 360f, false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
-                drawArc(NothingPalette.Red, -90f, 360f * progress, false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+                drawArc(c.red, -90f, 360f * progress, false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
             }
             Text(
-                text = String.format(Locale.US, "%02d:%02d", remainingSec / 60, remainingSec % 60),
+                text = String.format(Locale.US, "%02d:%02d", state.remainingSec / 60, state.remainingSec % 60),
                 color = c.onSurface,
                 fontSize = 13.sp,
                 fontFamily = NothingDotFont,
                 fontWeight = FontWeight.SemiBold
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MiniRoundBtn(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, active = running) { running = !running }
-            MiniRoundBtn(Icons.Default.Refresh, active = false) {
-                running = false
-                remainingSec = 25 * 60
-            }
-        }
+        Text(
+            text = if (state.running) "ACTIVE" else "TAP TO SET",
+            color = c.muted,
+            fontSize = 8.sp,
+            fontFamily = NothingDotFont,
+            letterSpacing = 1.sp
+        )
     }
 }
 

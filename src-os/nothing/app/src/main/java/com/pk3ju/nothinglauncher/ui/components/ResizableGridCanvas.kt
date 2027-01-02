@@ -142,6 +142,7 @@ fun ResizableGridCanvas(
     onOpenGlyphEditor: () -> Unit = {},
     onGlyphWidgetTap: (String, GlyphDesign) -> Unit = { _, _ -> onOpenGlyphEditor() },
     onSetWidgetGlyph: (String, String) -> Unit = { _, _ -> },
+    onExpandWidget: (BuiltInWidgetType, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -600,7 +601,7 @@ fun ResizableGridCanvas(
                                         // Cross-page edge-hold detection (left/right edge of grid)
                                         val curEdge = when {
                                             curPos.x <= edgeZonePx && pageIndex > 0 -> -1
-                                            curPos.x >= gw - edgeZonePx && pageIndex < latestPageCount - 1 -> 1
+                                            curPos.x >= gw - edgeZonePx && (pageIndex < latestPageCount - 1 || latestPageCount < 10) -> 1
                                             else -> 0
                                         }
                                         if (curEdge != 0) {
@@ -812,7 +813,8 @@ fun ResizableGridCanvas(
                                         onOpenEssential = { if (!isEditMode && !isTransforming && !isSelected) onOpenEssential() },
                                         onOpenSettings = { if (!isEditMode && !isTransforming && !isSelected) onOpenSettings() },
                                         onOpenGlyphEditor = { if (!isEditMode && !isTransforming && !isSelected) onOpenGlyphEditor() },
-                                        onGlyphWidgetTap = { wId, d -> if (!isEditMode && !isTransforming && !isSelected) onGlyphWidgetTap(wId, d) }
+                                        onGlyphWidgetTap = { wId, d -> if (!isEditMode && !isTransforming && !isSelected) onGlyphWidgetTap(wId, d) },
+                                        onExpandWidget = { wType, wId -> if (!isEditMode && !isTransforming && !isSelected) onExpandWidget(wType, wId) }
                                     )
                                 }
                             }
